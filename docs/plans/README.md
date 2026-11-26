@@ -107,6 +107,7 @@ quel file ha tutto il contesto per eseguirlo, senza aver letto gli altri.
 | 100 | [`feat/filtro-contatori`](100-filtro-contatori.md) — «Sessioni aperte» diventa «Aperte»; i contatori «al lavoro» e «da vedere» si cliccano e filtrano la sidebar | 99 | ~2h | fatto, smoke da fare |
 | 101 | [`feat/contatori-sempre-visibili`](101-contatori-sempre-visibili.md) — contatori in vista anche a zero, bordo acceso solo su quello premuto, i due filtri si sommano | 100 | ~1h | fatto, smoke da fare |
 | 102 | [`feat/contatori-riga-e-filtro-fermo`](102-contatori-riga-e-filtro-fermo.md) — contatori su una riga con «…» (in colonna solo se stretta); col filtro acceso le card non spariscono finché non lo cambi | 101 | ~1h | fatto, smoke da fare |
+| 103 | [`feat/contatori-sidebar-chiusa`](103-contatori-sidebar-chiusa.md) — a sidebar collassata i contatori restano: in colonna, pallino e numero | 102 | ~½h | fatto, smoke da fare |
 
 **3 e 4 sono paralleli** fra loro (toccano parti diverse), ma entrambi dopo il 2.
 **7 non è in coda**: è una proposta di ergonomia, il suo caso d'uso è già

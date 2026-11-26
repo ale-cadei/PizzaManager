@@ -825,10 +825,19 @@ img.agent-icon--node { border-radius: 2px; }
 #sidebar.collapsed .side-search-lens:hover { border-color: var(--action); color: var(--action-text); }
 #sidebar.collapsed .side-search-lens:focus-visible { outline: none; border-color: var(--action); box-shadow: 0 0 0 3px var(--action-ring); }
 
-/* Etichetta e selettore Tipo/Progetto non stanno in 72px; i risultati della
-   ricerca neppure: da collassata si vede la lista, anche con una ricerca in corso. */
-#sidebar.collapsed .side-section,
+/* I risultati della ricerca non stanno in 72px: da collassata si vede la
+   lista, anche con una ricerca in corso. */
 #sidebar.collapsed #open-search-results:not([hidden]) { display: none; }
+/* La testata resta per i contatori (docs/plans/103): «APERTE (N)» no, non ci
+   sta (font-size 0 spegne la parola, che nel markup è testo nudo); i
+   contatori in colonna, pallino e numero. Il testo intero resta nel bottone
+   per tooltip e screen reader, il numero visibile viene da data-count. */
+#sidebar.collapsed .side-section { font-size: 0; gap: 0; padding: 0 12px 12px; }
+#sidebar.collapsed #count { display: none; }
+#sidebar.collapsed .session-counters { margin: 0; width: 100%; flex-direction: column; align-items: stretch; }
+#sidebar.collapsed .session-counter { font-size: 0; display: flex; align-items: center; justify-content: center; padding: 4px 0; }
+#sidebar.collapsed .session-counter::before { vertical-align: 0; }
+#sidebar.collapsed .session-counter::after { content: attr(data-count); font-size: 11px; line-height: 1.5; letter-spacing: 0; }
 #sidebar.collapsed.searching #session-list { display: flex; }
 #sidebar.collapsed #session-list { padding: 0 calc(12px - var(--scrollbar-w)) 24px; }
 

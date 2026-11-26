@@ -119,26 +119,26 @@
   };
 
   /**
-   * Le sessioni che passano il filtro dei contatori; senza filtro (o con uno
-   * sconosciuto) tutte.
+   * Le sessioni che passano i filtri dei contatori: con più filtri basta
+   * passarne uno (docs/plans/101). Senza filtri (o solo sconosciuti) tutte.
    * @param {object[]} sessions
-   * @param {'working'|'done'|null} filter
+   * @param {Array<'working'|'done'>|null} filters
    */
-  function filterSessions(sessions, filter) {
+  function filterSessions(sessions, filters) {
     const list = Array.isArray(sessions) ? sessions : [];
-    const keep = filter && FILTERS[filter];
-    return keep ? list.filter(keep) : list;
+    const keeps = (Array.isArray(filters) ? filters : []).map((k) => FILTERS[k]).filter(Boolean);
+    return keeps.length ? list.filter((t) => keeps.some((keep) => keep(t))) : list;
   }
 
   const COUNTERS = [
-    { key: 'working', cls: 'is-working', text: (n) => `${n} al lavoro`, title: 'Sessioni che stanno lavorando. Clic: mostra solo queste' },
-    { key: 'done', cls: 'is-done', text: (n) => `${n} da vedere`, title: 'Sessioni che hanno finito (o chiedono un permesso) e non hai ancora guardato. Clic: mostra solo queste' },
+    { key: 'working', cls: 'is-working', text: (n) => `${n} al lavoro`, title: 'Sessioni che stanno lavorando. Clic: mostra queste (si somma a «da vedere»)' },
+    { key: 'done', cls: 'is-done', text: (n) => `${n} da vedere`, title: 'Sessioni che hanno finito (o chiedono un permesso) e non hai ancora guardato. Clic: mostra queste (si somma a «al lavoro»)' },
   ];
 
   /**
    * I due contatori dentro `host`, nascosti finché valgono zero. Sono bottoni
    * (docs/plans/100): il click passa la chiave a `onToggle`, `aria-pressed` e
-   * `is-active` dicono quale filtro è acceso.
+   * `is-active` dicono quali filtri sono accesi (anche tutti e due, piano 101).
    */
   function createCounters(host, onToggle) {
     if (!host || typeof document === 'undefined') return () => {};
@@ -148,29 +148,32 @@
       button.setAttribute('aria-pressed', 'false');
       button.className = `session-counter ${c.cls}`;
       button.title = c.title;
-      button.hidden = true;
+      button.disabled = true;
       button.onclick = () => onToggle(c.key);
       host.appendChild(button);
       return button;
     });
     return (counts, active) => COUNTERS.forEach((c, i) => {
+      const on = active.includes(c.key);
       const n = counts[c.key];
       const button = buttons[i];
-      button.hidden = !n;
-      button.textContent = n ? c.text(n) : '';
-      button.setAttribute('aria-pressed', String(active === c.key));
-      button.classList.toggle('is-active', active === c.key);
+      // Sempre in vista, anche a zero; a zero non si preme: filtrerebbe il vuoto
+      button.disabled = !n;
+      button.textContent = c.text(n || 0);
+      button.setAttribute('aria-pressed', String(on));
+      button.classList.toggle('is-active', on);
     });
   }
 
   function createSidebar(deps) {
     const { list, count, storage, Icons, Slice, Groups, escapeHtml, onSelect, onClose, onRename } = deps;
     const Commands = deps.Commands || null;
-    /* Filtro acceso dai contatori (docs/plans/100): null = tutte. Non si
-       salva: riaprendo l'app la sidebar riparte completa. */
-    let filter = null;
+    /* Filtri accesi dai contatori (docs/plans/100, 101): vuoto = tutte, più
+       d'uno si sommano. Non si salvano: riaprendo l'app la sidebar riparte
+       completa. */
+    let filters = [];
     const paintCounters = createCounters(deps.counters, (key) => {
-      filter = filter === key ? null : key;
+      filters = filters.includes(key) ? filters.filter((k) => k !== key) : [...filters, key];
       if (lastRender) render(...lastRender);
       else refreshCounters();
     });
@@ -181,9 +184,10 @@
     /** Ridipinge i contatori; un filtro rimasto senza sessioni si spegne (e lo dice). */
     const refreshCounters = () => {
       const counts = sessionCounts([...shownStates.values()]);
-      const emptied = !!filter && !counts[filter];
-      if (emptied) filter = null;
-      paintCounters(counts, filter);
+      const alive = filters.filter((k) => counts[k]);
+      const emptied = alive.length !== filters.length;
+      filters = alive;
+      paintCounters(counts, filters);
       return emptied;
     };
     const onReorder = typeof deps.onReorder === 'function' ? deps.onReorder : null;
@@ -630,10 +634,10 @@
           needsAttention: 'needsAttention' in flags ? !!flags.needsAttention : state.needsAttention,
         };
         shownStates.set(id, next);
-        const active = filter;
+        const active = filters;
         // Col filtro la card che non ci rientra più esce, e un filtro rimasto a
         // zero si spegne: in entrambi i casi la lista va rifatta
-        if (refreshCounters() || (active && !FILTERS[active](next))) {
+        if (refreshCounters() || filterSessions([next], active).length === 0) {
           // L'ultimo render ha lo stato di prima: gli si passa quello nuovo
           if (lastRender) {
             const [sessions, activeId, worktrees] = lastRender;
@@ -735,7 +739,7 @@
         return;
       }
       // I contatori e `(N)` contano tutte; si disegnano solo quelle del filtro
-      const visible = filterSessions(sessions, filter);
+      const visible = filterSessions(sessions, filters);
       const groups = Groups.groupSessions(visible, {
         projectOrder,
         // Senza chi disegna le sotto-sezioni le sessioni dei worktree restano
@@ -750,7 +754,7 @@
         // render arrivato da fuori lo farebbe lampeggiare
         // Col filtro i gruppi si vedono aperti: un gruppo chiuso nasconderebbe
         // proprio le sessioni chieste. I collassi salvati non cambiano.
-        const collapsed = !filter && (collapsedSet().has(g.key) || folding.has(g.key));
+        const collapsed = !filters.length && (collapsedSet().has(g.key) || folding.has(g.key));
         // Le sessioni del gruppo, comprese quelle nei suoi worktree
         const allItems = [...g.items, ...(g.worktrees || []).flatMap((w) => w.items)];
         const hasActive = allItems.some((t) => t.id === activeId);

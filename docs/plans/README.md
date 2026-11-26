@@ -105,6 +105,7 @@ quel file ha tutto il contesto per eseguirlo, senza aver letto gli altri.
 | 98 | [`feat/editor-selezione-multipla`](98-editor-selezione-multipla.md) — albero dell'editor: Ctrl+click e Shift+click per scegliere più righe, copia/taglia/incolla di tutte, anche fra editor diversi | 95 | ~½ g | fatto, smoke da fare |
 | 99 | [`feat/sidebar-contatori`](99-sidebar-contatori.md) — via il selettore Tipo \| Progetto: gruppi sempre per progetto, al suo posto i contatori «al lavoro» e «da vedere» | — | ~½ g | fatto, smoke da fare |
 | 100 | [`feat/filtro-contatori`](100-filtro-contatori.md) — «Sessioni aperte» diventa «Aperte»; i contatori «al lavoro» e «da vedere» si cliccano e filtrano la sidebar | 99 | ~2h | fatto, smoke da fare |
+| 101 | [`feat/contatori-sempre-visibili`](101-contatori-sempre-visibili.md) — contatori in vista anche a zero, bordo acceso solo su quello premuto, i due filtri si sommano | 100 | ~1h | fatto, smoke da fare |
 
 **3 e 4 sono paralleli** fra loro (toccano parti diverse), ma entrambi dopo il 2.
 **7 non è in coda**: è una proposta di ergonomia, il suo caso d'uso è già

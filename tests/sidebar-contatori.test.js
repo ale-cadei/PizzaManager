@@ -20,7 +20,8 @@ function mount() {
     onSelect: () => {}, onClose: () => {}, onRename: () => {},
   });
   const shown = () => counters.children.filter((c) => !c.hidden).map((c) => c.textContent);
-  return { sidebar, list, counters, shown, restore };
+  const disabled = () => counters.children.map((c) => !!c.disabled);
+  return { sidebar, list, counters, shown, disabled, restore };
 }
 
 const s = (id, extra = {}) => ({ id, type: 'claude', name: id, cwd: '/repo', projectRoot: '/repo', alive: true, ...extra });
@@ -37,15 +38,18 @@ ok('sessionCounts: al lavoro chi gira, da vedere chi ha finito o chiede un perme
   assert.deepStrictEqual(sessionCounts(null), { working: 0, done: 0 });
 });
 
-ok('contatori: il render li scrive, uno a zero non si vede', () => {
+ok('contatori: il render li scrive, anche a zero restano visibili ma non si premono', () => {
   const m = mount();
   try {
     m.sidebar.render([s('a', { running: true }), s('b', { running: true }), s('c', { needsAttention: true })], 'a');
     assert.deepStrictEqual(m.shown(), ['2 al lavoro', '1 da vedere']);
+    assert.deepStrictEqual(m.disabled(), [false, false]);
     m.sidebar.render([s('a', { running: true })], 'a');
-    assert.deepStrictEqual(m.shown(), ['1 al lavoro']);
+    assert.deepStrictEqual(m.shown(), ['1 al lavoro', '0 da vedere']);
+    assert.deepStrictEqual(m.disabled(), [false, true]);
     m.sidebar.render([s('a')], 'a');
-    assert.deepStrictEqual(m.shown(), []);
+    assert.deepStrictEqual(m.shown(), ['0 al lavoro', '0 da vedere']);
+    assert.deepStrictEqual(m.disabled(), [true, true]);
   } finally { m.restore(); }
 });
 
@@ -55,12 +59,12 @@ ok('contatori: un segnale li aggiorna senza ridisegnare le card', () => {
     m.sidebar.render([s('a'), s('b')], 'a');
     const before = descendants(m.list).filter((n) => n.classes.has('session-item'));
     assert.strictEqual(m.sidebar.signal('b', { running: true }), true);
-    assert.deepStrictEqual(m.shown(), ['1 al lavoro']);
+    assert.deepStrictEqual(m.shown(), ['1 al lavoro', '0 da vedere']);
     m.sidebar.signal('b', { running: false });
     m.sidebar.signal('b', { needsAttention: true });
-    assert.deepStrictEqual(m.shown(), ['1 da vedere']);
+    assert.deepStrictEqual(m.shown(), ['0 al lavoro', '1 da vedere']);
     m.sidebar.signal('b', { needsAttention: false });
-    assert.deepStrictEqual(m.shown(), []);
+    assert.deepStrictEqual(m.shown(), ['0 al lavoro', '0 da vedere']);
     const after = descendants(m.list).filter((n) => n.classes.has('session-item'));
     assert.deepStrictEqual(after, before, 'le card sono state ricreate');
   } finally { m.restore(); }
@@ -71,15 +75,15 @@ ok('contatori: il segnale di una card non disegnata non li tocca', () => {
   try {
     m.sidebar.render([s('a')], 'a');
     assert.strictEqual(m.sidebar.signal('sconosciuta', { running: true }), false);
-    assert.deepStrictEqual(m.shown(), []);
+    assert.deepStrictEqual(m.shown(), ['0 al lavoro', '0 da vedere']);
   } finally { m.restore(); }
 });
 
-ok('contatori: senza sessioni non dicono niente', () => {
+ok('contatori: senza sessioni dicono zero', () => {
   const m = mount();
   try {
     m.sidebar.render([], null);
-    assert.deepStrictEqual(m.shown(), []);
+    assert.deepStrictEqual(m.shown(), ['0 al lavoro', '0 da vedere']);
   } finally { m.restore(); }
 });
 
@@ -96,4 +100,13 @@ ok('index.html: il selettore Tipo | Progetto non c è più, i contatori sì', ()
   const html = fs.readFileSync(path.join(__dirname, '..', 'renderer', 'index.html'), 'utf8');
   assert.ok(!html.includes('group-mode-type') && !html.includes('group-mode-project'));
   assert.ok(html.includes('id="session-counters"'));
+});
+
+ok('stile: il bordo colorato solo sul contatore premuto', () => {
+  const css = fs.readFileSync(path.join(__dirname, '..', 'renderer', 'styles.css'), 'utf8');
+  const rules = css.match(/\n[^\n{}]*\.session-counter[^{]*\{[^}]*\}/g) || [];
+  const lit = rules.filter((r) => /border-color:\s*(var\(--(accent|action)\)|color-mix)/.test(r));
+  assert.ok(lit.length > 0, 'nessun contatore acceso');
+  lit.forEach((r) => assert.ok(/\.is-active/.test(r.split('{')[0]), `bordo acceso fuori dal filtro: ${r.trim()}`));
+  assert.ok(!rules.some((r) => /\[hidden\]/.test(r)), 'i contatori non si nascondono più');
 });

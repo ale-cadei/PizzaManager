@@ -21,11 +21,10 @@
   /**
    * Il prossimo suggerimento da mostrare, o null. Prima quello delle card:
    * due chat in un gruppo capitano prima di due progetti.
-   * @param {{seen: Set<string>, groups: Array<{key: string, kind: string, items: Array<{id: string}>}>,
-   *   mode: 'type'|'project'}} state
+   * @param {{seen: Set<string>, groups: Array<{key: string, kind: string, items: Array<{id: string}>}>}} state
    * @returns {{id: string, anchor: {kind: 'card'|'group', key: string}, title: string, text: string}|null}
    */
-  function nextHint({ seen, groups, mode }) {
+  function nextHint({ seen, groups }) {
     const list = Array.isArray(groups) ? groups : [];
     const known = seen instanceof Set ? seen : new Set();
     const crowded = list.find((g) => g.items && g.items.length >= 2);
@@ -39,7 +38,7 @@
     }
     // «Senza directory» (chiave vuota) non si sposta: non conta come progetto
     const projects = list.filter((g) => g.kind === 'project' && g.key);
-    if (!known.has(HINTS.projects) && mode === 'project' && projects.length >= 2) {
+    if (!known.has(HINTS.projects) && projects.length >= 2) {
       return {
         id: HINTS.projects,
         anchor: { kind: 'group', key: projects[1].key },

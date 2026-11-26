@@ -93,7 +93,6 @@ function renderSidebar(mode, onGroupToTop) {
     onSelect: () => {}, onClose: () => {}, onRename: () => {},
     onGroupToTop,
   });
-  sidebar.setMode(mode);
   sidebar.render([{ id: 'a', type: 'claude', name: 'a', cwd: '/repo', projectRoot: '/repo', alive: true }], null);
   const groups = descendants(list).filter((n) => n.classes.has('session-group'));
   const cap = descendants(list).find((n) => n.classes.has('group-cap'));

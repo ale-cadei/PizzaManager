@@ -264,22 +264,19 @@ ok('raggruppamento: la radice di progetto arriva dal main alle schede', () => {
     'la radice di progetto non viene risolta sulla directory restituita dal main');
 });
 
-ok('raggruppamento: il selettore esiste, persiste e non usa handler inline', () => {
+ok('raggruppamento: sempre per progetto, al posto del selettore i contatori', () => {
   const html = read('renderer', 'index.html');
-  assert.ok(html.includes('id="group-mode-type"') && html.includes('id="group-mode-project"'),
-    'manca il selettore Tipo | Progetto');
-  const seg = html.match(/<div class="seg"[\s\S]*?<\/div>/);
-  assert.ok(seg, 'manca il contenitore .seg del selettore');
-  assert.ok(!/on(click|change)=/.test(seg[0]), 'handler inline: la CSP lo blocca');
-  assert.ok(/aria-pressed/.test(seg[0]), 'il selettore non dice quale modalità è attiva');
+  assert.ok(!html.includes('group-mode-type') && !html.includes('group-mode-project'),
+    'il selettore Tipo | Progetto è tornato');
+  const box = html.match(/<div class="session-counters"[^>]*>/);
+  assert.ok(box, 'manca il contenitore dei contatori');
+  assert.ok(/role="status"/.test(box[0]) && /aria-live="polite"/.test(box[0]),
+    'i contatori non si annunciano agli screen reader');
+  assert.ok(!/on(click|change)=/.test(box[0]), 'handler inline: la CSP lo blocca');
 
   const js = read('renderer', 'sidebar.js');
-  assert.ok(js.includes("'aisess.groupMode'"), 'la modalità non viene persistita');
-  assert.ok(js.includes("'aisess.collapsedProjects'"),
-    'i collassi dei progetti condividono la chiave con quelli dei tipi');
-  assert.ok(/groupKeyFor\(/.test(js), 'il collasso non segue la modalità corrente');
-  assert.ok(!/collapsedGroups\.has\(t\.type\)/.test(js),
-    'setActive espande ancora il gruppo per tipo anche in modalità progetto');
+  assert.ok(!js.includes("'aisess.groupMode'"), 'la modalità viene ancora persistita');
+  assert.ok(js.includes("'aisess.collapsedProjects'"), 'i collassi dei progetti non vengono persistiti');
 });
 
 // ---------- Dati dell'utente ----------

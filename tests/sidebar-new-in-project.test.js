@@ -20,7 +20,6 @@ function render(sessions, { mode, onNewInProject, onResumeInProject }) {
     onNewInProject,
     onResumeInProject,
   });
-  sidebar.setMode(mode);
   sidebar.render(sessions, null);
   const caps = descendants(list).filter((n) => n.classes.has('group-cap'));
   const headers = caps.map((c) => c.children.find((n) => n.classes.has('group-header')));
@@ -62,14 +61,6 @@ ok('progetto: «Senza directory» non ha il «+», non c è una radice in cui cr
   } finally { restore(); }
 });
 
-ok('tipo: nessun «+» sulle linguette, la directory non è nota', () => {
-  const restore = installDocument();
-  try {
-    const { caps } = render([inRepo], { mode: 'type', onNewInProject: () => {} });
-    assert.strictEqual(addOf(caps[0]), undefined);
-  } finally { restore(); }
-});
-
 ok('progetto: senza il callback il «+» non compare', () => {
   const restore = installDocument();
   try {
@@ -107,8 +98,6 @@ ok('⟲ compare solo nei gruppi con una radice e un callback', () => {
     const project = render([inRepo, noDir], { mode: 'project', ...callbacks });
     assert.ok(resumeOf(project.caps[0]));
     assert.strictEqual(resumeOf(project.caps[1]), undefined);
-    const byType = render([inRepo], { mode: 'type', ...callbacks });
-    assert.strictEqual(resumeOf(byType.caps[0]), undefined);
     const withoutCallback = render([inRepo], { mode: 'project' });
     assert.strictEqual(resumeOf(withoutCallback.caps[0]), undefined);
   } finally { restore(); }

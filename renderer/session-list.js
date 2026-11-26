@@ -14,7 +14,7 @@ const sidebar = Sidebar.createSidebar({
   list: $('#session-list'), count: $('#count'),
   storage: window.localStorage, Icons, Slice: window.PizzaSlice,
   Groups, Order, Commands: window.AisessCommands, escapeHtml,
-  modeButtons: { type: $('#group-mode-type'), project: $('#group-mode-project') },
+  counters: $('#session-counters'),
   onSelect: (id) => setActive(id),
   onClose: (id, anchor) => { requestClose(id, anchor).catch(() => {}); },
   onRename: (t) => { renameTab(t).catch(() => {}); },
@@ -256,9 +256,8 @@ function scheduleHint() {
 
 function showHint() {
   if (closeConfirm.isOpen() || document.querySelector('.modal-backdrop:not([hidden])')) return;
-  const mode = sidebar.getMode();
-  const groups = Groups.groupSessions(Order.applyOrder([...tabs.values()], sessionOrder), { mode });
-  const hint = window.AisessHints.nextHint({ seen: hintStore.seen(), groups, mode });
+  const groups = Groups.groupSessions(Order.applyOrder([...tabs.values()], sessionOrder));
+  const hint = window.AisessHints.nextHint({ seen: hintStore.seen(), groups });
   if (!hint) return;
   const key = hint.anchor.kind === 'group' ? `group:${hint.anchor.key}` : hint.anchor.key;
   const anchor = findAnchor(key);

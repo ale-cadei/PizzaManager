@@ -1,5 +1,5 @@
-/* Gruppi della sidebar: per tipo di sessione (com'è sempre stato) o per
- * progetto, cioè per radice del repository.
+/* Gruppi della sidebar: per progetto, cioè per radice del repository
+ * (docs/plans/99: il raggruppamento per tipo non c'è più).
  *
  * Sta in renderer/ e non in lib/ per un vincolo: il renderer gira sandboxed,
  * non ha require e non potrebbe importare un modulo di lib/. Il wrapper UMD
@@ -22,35 +22,15 @@
 
   /**
    * @param {Array<{id: string, type: string, cwd?: string, projectRoot?: string|null}>} sessions
-   * @param {{mode?: 'type'|'project', typeOrder?: string[], typeLabels?: Record<string,string>,
-   *   projectOrder?: string[], worktrees?: Record<string, Array<{path: string, branch?: string|null, base?: string|null}>>}} [options]
+   * @param {{projectOrder?: string[], worktrees?: Record<string, Array<{path: string, branch?: string|null, base?: string|null}>>}} [options]
    *   `worktrees`: per radice di progetto, i suoi worktree (docs/plans/36)
-   * @returns {Array<{key: string, kind: 'type'|'project', label: string, title: string, items: object[],
+   * @returns {Array<{key: string, kind: 'project', label: string, title: string, items: object[],
    *   worktrees?: Array<{path: string, branch: string|null, base: string|null, items: object[]}>}>}
-   *   in modalità progetto le sessioni di un worktree stanno nella sua
-   *   sotto-sezione e non in `items`
+   *   le sessioni di un worktree stanno nella sua sotto-sezione e non in `items`
    */
   function groupSessions(sessions, options = {}) {
     const list = Array.isArray(sessions) ? sessions : [];
-    return options.mode === 'project' ? groupByProject(list, options.projectOrder, options.worktrees) : groupByType(list, options);
-  }
-
-  function groupByType(sessions, { typeOrder = TYPE_ORDER, typeLabels = TYPE_LABELS } = {}) {
-    // I tipi noti entrano per primi nella Map, che conserva l'ordine di
-    // inserimento: i tipi sconosciuti finiscono in coda, come oggi.
-    const byKey = new Map(typeOrder.map((t) => [t, []]));
-    for (const s of sessions) {
-      const key = s && s.type ? s.type : 'shell';
-      if (!byKey.has(key)) byKey.set(key, []);
-      byKey.get(key).push(s);
-    }
-    const out = [];
-    for (const [key, items] of byKey) {
-      if (!items.length) continue;
-      const label = typeLabels[key] || key;
-      out.push({ key, kind: 'type', label, title: label, items });
-    }
-    return out;
+    return groupByProject(list, options.projectOrder, options.worktrees);
   }
 
   /**

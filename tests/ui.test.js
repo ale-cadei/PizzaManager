@@ -194,13 +194,12 @@ ok('sidebar: le azioni non usano il pieno teal (riservato alla conferma nei moda
   assert.ok(hover[0].includes('--action-soft'), 'in hover il pulsante si riempie di teal pieno: ' + hover[0]);
 });
 
-ok('sidebar: in modalità progetto la card non ripete il path già scritto nell header', () => {
+ok('sidebar: la card non ripete il path già scritto nell header del progetto', () => {
   const js = fs.readFileSync(path.join(__dirname, '..', 'renderer', 'sidebar.js'), 'utf8');
   const body = js.slice(js.indexOf('function createSessionItem'), js.indexOf('function render('));
   assert.ok(/relativeSubpath\(/.test(body), 'la card non mostra il path relativo al progetto');
-  assert.ok(/groupMode === 'project'/.test(body), 'il sottotitolo non cambia con la modalità');
   assert.ok(/TYPE_LABELS\[t\.type\]/.test(body),
-    'in modalità progetto la card non dice di che tipo è la sessione');
+    'la card non dice di che tipo è la sessione');
   assert.ok(/title="\$\{escapeHtml\(fullSub\)\}"/.test(body),
     'il tooltip non mostra più la cwd completa');
 });

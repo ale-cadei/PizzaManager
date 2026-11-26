@@ -1,6 +1,7 @@
 /* Filtro dai contatori (docs/plans/100): un click su «N al lavoro» o «N da
    vedere» lascia nella sidebar solo quelle sessioni, un secondo click le
-   rimostra tutte. */
+   rimostra tutte. I due si sommano (docs/plans/101): premuti entrambi, restano
+   le sessioni al lavoro e quelle da vedere. */
 const fs = require('node:fs');
 const path = require('node:path');
 const assert = require('node:assert');
@@ -32,12 +33,16 @@ function mount(storage = createStorage({})) {
 const s = (id, extra = {}) => ({ id, type: 'claude', name: id, cwd: '/repo', projectRoot: '/repo', alive: true, ...extra });
 const sessions = () => [s('a', { running: true }), s('b', { needsAttention: true }), s('c'), s('d', { running: true })];
 
-ok('filterSessions: nessun filtro le lascia tutte, gli altri tengono solo le loro', () => {
+ok('filterSessions: nessun filtro le lascia tutte, gli altri tengono le loro, insieme si sommano', () => {
   const all = sessions();
-  assert.deepStrictEqual(filterSessions(all, null).map((t) => t.id), ['a', 'b', 'c', 'd']);
-  assert.deepStrictEqual(filterSessions(all, 'working').map((t) => t.id), ['a', 'd']);
-  assert.deepStrictEqual(filterSessions(all, 'done').map((t) => t.id), ['b']);
-  assert.deepStrictEqual(filterSessions(all, 'boh').map((t) => t.id), ['a', 'b', 'c', 'd']);
+  const ids = (filters) => filterSessions(all, filters).map((t) => t.id);
+  assert.deepStrictEqual(ids([]), ['a', 'b', 'c', 'd']);
+  assert.deepStrictEqual(ids(null), ['a', 'b', 'c', 'd']);
+  assert.deepStrictEqual(ids(['working']), ['a', 'd']);
+  assert.deepStrictEqual(ids(['done']), ['b']);
+  assert.deepStrictEqual(ids(['working', 'done']), ['a', 'b', 'd']);
+  assert.deepStrictEqual(ids(['boh']), ['a', 'b', 'c', 'd']);
+  assert.deepStrictEqual(ids(['boh', 'done']), ['b']);
 });
 
 ok('i contatori sono bottoni premibili', () => {
@@ -65,15 +70,44 @@ ok('click su «al lavoro»: solo le sessioni che lavorano; secondo click: tutte'
   } finally { m.restore(); }
 });
 
-ok('click su «da vedere» dopo «al lavoro»: il filtro passa all altro', () => {
+ok('click su «da vedere» dopo «al lavoro»: i filtri si sommano, uno non spegne l altro', () => {
   const m = mount();
   try {
     m.sidebar.render(sessions(), 'a');
     fire(m.working, 'click');
     fire(m.done, 'click');
+    assert.deepStrictEqual(m.cards(), ['a', 'b', 'd']);
+    assert.strictEqual(m.working.getAttribute('aria-pressed'), 'true');
+    assert.strictEqual(m.done.getAttribute('aria-pressed'), 'true');
+    assert.ok(m.working.classes.has('is-active') && m.done.classes.has('is-active'));
+    fire(m.working, 'click');
     assert.deepStrictEqual(m.cards(), ['b']);
     assert.strictEqual(m.working.getAttribute('aria-pressed'), 'false');
-    assert.strictEqual(m.done.getAttribute('aria-pressed'), 'true');
+  } finally { m.restore(); }
+});
+
+ok('con due filtri, quello che va a zero si spegne e l altro resta', () => {
+  const m = mount();
+  try {
+    m.sidebar.render(sessions(), 'a');
+    fire(m.working, 'click');
+    fire(m.done, 'click');
+    m.sidebar.signal('b', { needsAttention: false });
+    assert.deepStrictEqual(m.cards(), ['a', 'd']);
+    assert.strictEqual(m.done.getAttribute('aria-pressed'), 'false');
+    assert.strictEqual(m.working.getAttribute('aria-pressed'), 'true');
+  } finally { m.restore(); }
+});
+
+ok('con due filtri, una sessione che passa da al lavoro a da vedere resta in lista', () => {
+  const m = mount();
+  try {
+    m.sidebar.render(sessions(), 'a');
+    fire(m.working, 'click');
+    fire(m.done, 'click');
+    m.sidebar.signal('a', { needsAttention: true });
+    m.sidebar.signal('a', { running: false });
+    assert.deepStrictEqual(m.cards(), ['a', 'b', 'd']);
   } finally { m.restore(); }
 });
 

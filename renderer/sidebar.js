@@ -161,6 +161,9 @@
       // vuoto), ma se è già acceso si deve poter spegnere
       button.disabled = !n && !on;
       button.textContent = c.text(n || 0);
+      // Da collassata si vede solo il numero (::after in CSS); il testo intero
+      // resta per il tooltip e gli screen reader
+      button.dataset.count = String(n || 0);
       button.setAttribute('aria-pressed', String(on));
       button.classList.toggle('is-active', on);
     });

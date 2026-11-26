@@ -122,3 +122,25 @@ ok('stile: testata su una riga, contatori troncati con «…», in colonna solo 
   assert.ok(/@container \(max-width: \d+px\) \{\s*\.session-counters \{ flex-direction: column/.test(css),
     'manca la colonna per la sidebar stretta');
 });
+
+ok('contatori: il numero sta anche in data-count, per la sidebar collassata', () => {
+  const m = mount();
+  try {
+    m.sidebar.render([s('a', { running: true }), s('b', { running: true })], 'a');
+    assert.deepStrictEqual(m.counters.children.map((c) => c.dataset.count), ['2', '0']);
+    m.sidebar.signal('a', { running: false });
+    assert.deepStrictEqual(m.counters.children.map((c) => c.dataset.count), ['1', '0']);
+  } finally { m.restore(); }
+});
+
+ok('stile: a sidebar collassata i contatori restano, in colonna, solo pallino e numero', () => {
+  const css = fs.readFileSync(path.join(__dirname, '..', 'renderer', 'styles.css'), 'utf8');
+  const hidden = css.match(/([^{}]*)\{\s*display:\s*none;\s*\}/g) || [];
+  assert.ok(!hidden.some((r) => /#sidebar\.collapsed \.side-section\s*[,{]/.test(r)),
+    'da collassata la testata coi contatori sparisce');
+  assert.ok(/#sidebar\.collapsed \.session-counters \{[^}]*flex-direction:\s*column/.test(css),
+    'da collassata i contatori non sono in colonna');
+  assert.ok(/#sidebar\.collapsed \.session-counter::after \{[^}]*content:\s*attr\(data-count\)/.test(css),
+    'da collassata il contatore non mostra il numero');
+  assert.ok(/#sidebar\.collapsed #count \{\s*display:\s*none/.test(css), 'da collassata «(N)» non ci sta');
+});

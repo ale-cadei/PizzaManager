@@ -19,7 +19,7 @@ const sidebar = Sidebar.createSidebar({
   onClose: (id, anchor) => { requestClose(id, anchor).catch(() => {}); },
   onRename: (t) => { renameTab(t).catch(() => {}); },
   onIcon: (t) => openShellIconPicker(t),
-  // ⤒ sulla testata: il gruppo sale fin sotto «SESSIONI APERTE» (docs/plans/80)
+  // ⤒ sulla testata: il gruppo sale fin sotto «APERTE» (docs/plans/80)
   onGroupToTop: groupScroller ? (group) => groupScroller.toTop(group) : null,
   // Gruppi che si aprono e chiudono animati (docs/plans/80)
   GroupFold: window.AisessGroupFold ? window.AisessGroupFold.createGroupFold({

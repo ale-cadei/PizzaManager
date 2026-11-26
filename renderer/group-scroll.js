@@ -1,5 +1,5 @@
 /* Porta un gruppo della sidebar in cima alla lista delle sessioni, subito sotto
- * «SESSIONI APERTE» (docs/plans/80-gruppo-in-cima.md).
+ * «APERTE» (docs/plans/80-gruppo-in-cima.md).
  *
  * Gli ultimi gruppi non avrebbero abbastanza lista sotto di sé per salire fino
  * in cima: la lista si allunga in fondo dello spazio che manca (variabile CSS

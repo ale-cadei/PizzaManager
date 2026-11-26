@@ -1,5 +1,5 @@
-/* La sidebar delle sessioni aperte: gruppi collassabili, card, selettore della
- * modalità di raggruppamento.
+/* La sidebar delle sessioni aperte: gruppi per progetto collassabili, card,
+ * contatori delle sessioni al lavoro e da vedere (docs/plans/99).
  *
  * Il modulo non conosce lo stato delle schede: riceve la lista e la scheda
  * attiva a ogni render, e restituisce le azioni come callback (onSelect,
@@ -13,10 +13,7 @@
   if (root) root.AisessSidebar = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : null, function () {
-  const GROUP_MODES = ['type', 'project'];
-  const COLLAPSED_GROUPS_KEY = 'aisess.collapsedGroups';
   const COLLAPSED_PROJECTS_KEY = 'aisess.collapsedProjects';
-  const GROUP_MODE_KEY = 'aisess.groupMode';
   /* Ordine dei gruppi progetto scelto trascinandone la linguetta. A differenza
      di quello delle card si salva: la chiave di un progetto è la sua radice,
      che resta la stessa fra un avvio e l'altro. */
@@ -100,10 +97,51 @@
    * `WorktreeSection` i worktree non hanno sotto-sezioni e le loro sessioni
    * restano fra quelle del progetto (docs/plans/36).
    */
+  /**
+   * Quante sessioni stanno lavorando e quante hanno finito (o chiedono un
+   * permesso) e aspettano di essere viste.
+   * @param {Array<{running?: boolean, needsAttention?: boolean}>} sessions
+   * @returns {{working: number, done: number}}
+   */
+  function sessionCounts(sessions) {
+    const list = Array.isArray(sessions) ? sessions : [];
+    return {
+      working: list.filter((t) => t && t.running).length,
+      done: list.filter((t) => t && t.needsAttention).length,
+    };
+  }
+
+  const COUNTERS = [
+    { key: 'working', cls: 'is-working', text: (n) => `${n} al lavoro`, title: 'Sessioni che stanno lavorando' },
+    { key: 'done', cls: 'is-done', text: (n) => `${n} da vedere`, title: 'Sessioni che hanno finito (o chiedono un permesso) e non hai ancora guardato' },
+  ];
+
+  /** I due contatori dentro `host`, nascosti finché valgono zero. */
+  function createCounters(host) {
+    if (!host || typeof document === 'undefined') return () => {};
+    const spans = COUNTERS.map((c) => {
+      const span = document.createElement('span');
+      span.className = `session-counter ${c.cls}`;
+      span.title = c.title;
+      span.hidden = true;
+      host.appendChild(span);
+      return span;
+    });
+    return (counts) => COUNTERS.forEach((c, i) => {
+      const n = counts[c.key];
+      spans[i].hidden = !n;
+      spans[i].textContent = n ? c.text(n) : '';
+    });
+  }
+
   function createSidebar(deps) {
     const { list, count, storage, Icons, Slice, Groups, escapeHtml, onSelect, onClose, onRename } = deps;
     const Commands = deps.Commands || null;
-    const modeButtons = deps.modeButtons || {};
+    const paintCounters = createCounters(deps.counters);
+    /* Stato delle sessioni mostrate, per i contatori: signal() lo aggiorna
+       senza passare dal render (che farebbe ripartire i lampeggi). */
+    let shownStates = new Map();
+    const refreshCounters = () => paintCounters(sessionCounts([...shownStates.values()]));
     const onReorder = typeof deps.onReorder === 'function' ? deps.onReorder : null;
     /* Creare una sessione è affare del renderer (dialog, tipo, account): la
        sidebar segnala solo in quale radice l'utente la vuole. */
@@ -128,17 +166,8 @@
     /* Apertura e chiusura animate (renderer/group-fold.js): senza, istantanee */
     const Fold = deps.GroupFold && typeof deps.GroupFold.close === 'function' ? deps.GroupFold : null;
 
-    /* Collassi in liste separate per modalità: collassare "Claude" e collassare
-       "aisessionmanager" sono scelte diverse e nella stessa chiave
-       interferirebbero. */
-    const collapsedGroups = readSet(storage, COLLAPSED_GROUPS_KEY);
     const collapsedProjects = readSet(storage, COLLAPSED_PROJECTS_KEY);
     let projectOrder = readList(storage, PROJECT_ORDER_KEY);
-    let groupMode = 'type';
-    try {
-      const saved = storage.getItem(GROUP_MODE_KEY);
-      if (GROUP_MODES.includes(saved)) groupMode = saved;
-    } catch {}
 
     let lastCardClick = { id: null, at: 0 };
     /* Card in corso di trascinamento e istante dell'ultimo drag concluso: il
@@ -158,33 +187,16 @@
     /* Worktree per radice dell'ultimo render: la card ci legge il suo branch */
     let shownWorktrees = {};
 
-    /** Insieme dei gruppi collassati della modalità corrente. */
+    /** Insieme dei gruppi collassati. */
     function collapsedSet() {
-      return groupMode === 'project' ? collapsedProjects : collapsedGroups;
+      return collapsedProjects;
     }
     function saveCollapsed() {
-      if (groupMode === 'project') writeSet(storage, COLLAPSED_PROJECTS_KEY, collapsedProjects);
-      else writeSet(storage, COLLAPSED_GROUPS_KEY, collapsedGroups);
+      writeSet(storage, COLLAPSED_PROJECTS_KEY, collapsedProjects);
     }
-    /** Chiave del gruppo a cui appartiene una scheda, nella modalità corrente. */
+    /** Chiave del gruppo a cui appartiene una scheda: la radice del progetto. */
     function groupKeyFor(t) {
-      return groupMode === 'project' ? (t.projectRoot || '') : t.type;
-    }
-
-    function getMode() { return groupMode; }
-
-    function setMode(next) {
-      if (!GROUP_MODES.includes(next) || next === groupMode) return false;
-      groupMode = next;
-      try { storage.setItem(GROUP_MODE_KEY, next); } catch {}
-      updateModeButtons();
-      return true;
-    }
-
-    function updateModeButtons() {
-      for (const m of GROUP_MODES) {
-        if (modeButtons[m]) modeButtons[m].setAttribute('aria-pressed', String(m === groupMode));
-      }
+      return t.projectRoot || '';
     }
 
     /** Espande il gruppo di una scheda, così la sua card resta visibile. */
@@ -331,7 +343,7 @@
        lista si aggiorni, ed è il salto che si vedeva.
        «Senza directory» (chiave vuota) non si sposta e nessuno le passa sotto:
        resta in fondo, come decide session-groups.js. */
-    const canDragGroups = () => !!Order && groupMode === 'project';
+    const canDragGroups = () => !!Order;
     const isMovableGroup = (key) => canDragGroups() && !!key;
     const groupsInList = () => [...list.children].filter((n) => n.classList && n.classList.contains('session-group'));
     const movableGroups = () => groupsInList().filter((g) => isMovableGroup(g.dataset.groupKey));
@@ -434,19 +446,15 @@
       b.title = cardTitle(t.name, reason);
       // Il comando si mostra solo se per quel tipo ce n'è più di uno configurato
       const multiCommand = Commands && Commands.profilesFor(t.type).length > 1;
-      // Per tipo il worktree non ha una sotto-sezione: il branch lo dice la card
-      const worktree = groupMode === 'type' ? Groups.worktreeOf && Groups.worktreeOf(t, shownWorktrees) : null;
-      const extras = [t.claudeAccountName, multiCommand ? t.commandProfileLabel : null, worktree ? `⑂ ${worktree.branch || 'staccato'}` : null].filter(Boolean);
+      const extras = [t.claudeAccountName, multiCommand ? t.commandProfileLabel : null].filter(Boolean);
       // Sessione su un server: l'host davanti al percorso (piano 93)
       const host = Groups.envLabel ? Groups.envLabel(t.env) : '';
       const where = (p) => (host && p ? `${host}:${p}` : p);
       const fullSub = [where(t.cwd || ''), ...extras].filter(Boolean).join(' · ');
-      // In modalità progetto l'header del gruppo è già il path: ripeterlo sotto è
-      // rumore. Al suo posto il tipo della sessione (che lì non è più nell'header)
-      // e la sottocartella, se la sessione non sta nella radice del progetto.
-      const displayParts = groupMode === 'project'
-        ? [Groups.TYPE_LABELS[t.type] || t.type, Groups.relativeSubpath(t.cwd, baseDir || t.projectRoot), ...extras]
-        : [where(Groups.shortPath(t.cwd)), ...extras];
+      // L'header del gruppo è già il path: ripeterlo sotto è rumore. Al suo
+      // posto il tipo della sessione e la sottocartella, se la sessione non
+      // sta nella radice del progetto.
+      const displayParts = [Groups.TYPE_LABELS[t.type] || t.type, Groups.relativeSubpath(t.cwd, baseDir || t.projectRoot), ...extras];
       const displaySub = displayParts.filter(Boolean).join(' · ');
       // Il marker resta nel DOM anche se invisibile: così tutte le card sono allineate
       b.innerHTML = `<span class="sel-mark" aria-hidden="true">◆</span>
@@ -571,6 +579,14 @@
       const p = painted.get(id);
       if (!p) return false;
       if ('running' in flags) p.card.classList.toggle('is-running', !!flags.running);
+      const state = shownStates.get(id);
+      if (state) {
+        shownStates.set(id, {
+          running: 'running' in flags ? !!flags.running : state.running,
+          needsAttention: 'needsAttention' in flags ? !!flags.needsAttention : state.needsAttention,
+        });
+        refreshCounters();
+      }
       if ('needsAttention' in flags) {
         const permission = !!flags.needsAttention && !!flags.permission;
         p.card.classList.toggle('needs-attention', !!flags.needsAttention);
@@ -657,20 +673,19 @@
       shownBodies = new Map();
       list.innerHTML = '';
       if (count) count.textContent = sessions.length ? `(${sessions.length})` : '';
+      shownStates = new Map(sessions.map((t) => [t.id, { running: !!t.running, needsAttention: !!t.needsAttention }]));
+      refreshCounters();
       if (!sessions.length) {
         list.innerHTML = '<p class="muted" style="font-size:12px">Nessuna sessione aperta.<br>Avviane una con ＋ Nuova sessione.</p>';
         return;
       }
       const groups = Groups.groupSessions(sessions, {
-        mode: groupMode,
-        typeOrder: Groups.TYPE_ORDER,
-        typeLabels: Groups.TYPE_LABELS,
         projectOrder,
         // Senza chi disegna le sotto-sezioni le sessioni dei worktree restano
         // fra quelle del progetto, invece di sparire
         worktrees: WorktreeSection ? shownWorktrees : null,
       });
-      shownProjectKeys = groups.filter((g) => g.kind === 'project' && g.key).map((g) => g.key);
+      shownProjectKeys = groups.filter((g) => g.key).map((g) => g.key);
       for (const g of groups) {
         // Gruppo espandibile/collassabile sempre, anche con una sola sessione:
         // la posizione delle card resta stabile quando il gruppo cresce.
@@ -700,15 +715,15 @@
         const hidesActive = collapsed && hasActive;
         const hidesAttention = collapsed && allItems.some((t) => t.needsAttention);
         const hidesPermission = collapsed && allItems.some((t) => t.needsAttention && t.attentionKind === 'permission');
-        header.className = `group-header` + (g.kind === 'type' ? ` type-${g.key}` : ' is-project')
+        header.className = 'group-header is-project'
           + (hidesActive ? ' has-active' : '')
           + (hidesAttention ? ' needs-attention' : '')
           + (hidesPermission ? ' needs-permission' : '');
         header.setAttribute('aria-expanded', String(!collapsed));
         header.title = g.title;
-        // In modalità progetto il marchio dell'agente non c'entra: serve un glifo
-        // neutro, lo stesso già usato dai chip delle directory recenti.
-        const groupIcon = g.kind === 'type' ? Icons.markup(g.key) : '📁';
+        // Il marchio dell'agente non c'entra con un progetto: glifo neutro, lo
+        // stesso già usato dai chip delle directory recenti.
+        const groupIcon = '📁';
         // La fetta punta a destra; aperta la ruota la CSS, non un secondo glifo
         header.innerHTML = `<span class="chevron">${Slice.markup()}</span>
       <span class="sel-mark" aria-hidden="true">◆</span>
@@ -724,11 +739,11 @@
         cap.appendChild(header);
         // «+» solo dove c'è una radice in cui creare: il gruppo «Senza
         // directory» (chiave vuota) non ce l'ha, e per tipo la directory non è nota.
-        if (onNewInProject && g.kind === 'project' && g.key) cap.appendChild(createAddButton(g));
+        if (onNewInProject && g.key) cap.appendChild(createAddButton(g));
         // Resume e worktree leggono il disco di questa macchina: non per un server
         const localGroup = !g.env || g.env === 'local';
-        if (onResumeInProject && g.kind === 'project' && g.key && localGroup) cap.appendChild(createResumeButton(g));
-        if (onNewWorktree && WorktreeSection && g.kind === 'project' && g.key && localGroup) cap.appendChild(createWorktreeButton(g));
+        if (onResumeInProject && g.key && localGroup) cap.appendChild(createResumeButton(g));
+        if (onNewWorktree && WorktreeSection && g.key && localGroup) cap.appendChild(createWorktreeButton(g));
         if (onGroupToTop) cap.appendChild(createToTopButton(g, group));
         group.appendChild(cap);
         const body = document.createElement('div');
@@ -751,9 +766,8 @@
       }
     }
 
-    updateModeButtons();
-    return { render, signal, getMode, setMode, expandGroupOf, groupKeyFor };
+    return { render, signal, expandGroupOf, groupKeyFor };
   }
 
-  return { createSidebar, sheetCount, GROUP_MODES, DOUBLE_CLICK_MS, EXPORTABLE_TYPES };
+  return { createSidebar, sessionCounts, sheetCount, DOUBLE_CLICK_MS, EXPORTABLE_TYPES };
 });

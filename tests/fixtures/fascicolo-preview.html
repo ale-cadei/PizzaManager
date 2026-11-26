@@ -70,7 +70,6 @@
     onNewInProject: () => {},
   });
   const bubble = window.AisessConfirmBubble.createConfirmBubble();
-  sidebar.setMode(query.get('mode') === 'project' ? 'project' : 'type');
   sidebar.render(sessions, '2');
   // Per la foto: le animazioni ferme su un istante scelto. Uno screenshot le
   // becca sempre al fotogramma zero (headless non le fa scorrere), dove il

@@ -121,24 +121,35 @@ button:focus-visible, input:focus-visible, select:focus-visible {
 .sidebar-toggle:focus-visible { outline: 2px solid var(--action); }
 
 /* Etichette di sezione: mono 10-11px maiuscolo.
-   La riga ospita anche il selettore di raggruppamento; quando la sidebar è
-   stretta l'etichetta va a capo invece di schiacciare il selettore. */
+   La riga ospita anche i contatori al lavoro / da vedere (docs/plans/99);
+   quando la sidebar è stretta vanno a capo invece di schiacciare l'etichetta. */
 .side-section {
   font-family: var(--font-mono); font-size: 10px; font-weight: 500;
   letter-spacing: .14em; text-transform: uppercase; line-height: 1.5;
   color: var(--text-dim);
-  display: flex; align-items: center; gap: 10px;
+  display: flex; align-items: center; flex-wrap: wrap; gap: 10px;
   padding: 8px 20px 12px;
 }
 /* Il contatore è l'unico numero che conta a colpo d'occhio: crosta */
 #count { color: var(--accent); }
-/* Selettore segmentato: il gruppo è un contenitore incassato, il segmento
-   attivo si accende di pomodoro tenue (stesso linguaggio delle tab). */
-.side-section .seg {
-  margin-left: auto; display: flex; gap: 4px; flex: none;
+/* Contatori: un pallino del colore del segnale e il numero. Spariti a zero,
+   così la riga resta muta quando non succede niente. */
+.session-counters { margin-left: auto; display: flex; flex-wrap: wrap; gap: 6px; }
+.session-counter {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 3px 8px; border-radius: 999px;
   background: var(--bg); border: 1px solid var(--divider);
-  border-radius: var(--radius); padding: 4px;
+  color: var(--text-muted); letter-spacing: .08em; white-space: nowrap;
 }
+.session-counter[hidden] { display: none; }
+.session-counter::before {
+  content: ''; width: 6px; height: 6px; border-radius: 50%; flex: none;
+}
+.session-counter.is-working::before { background: var(--action); }
+.session-counter.is-done::before { background: var(--accent); }
+.session-counter.is-done { color: var(--text); border-color: color-mix(in srgb, var(--accent) 45%, var(--divider)); }
+/* Selettore segmentato (pannello modifiche): il segmento attivo si accende
+   di pomodoro tenue, stesso linguaggio delle tab. */
 .seg-btn {
   font-family: var(--font-mono); font-size: 10px; letter-spacing: .1em;
   text-transform: uppercase; color: var(--text-dim);
@@ -178,7 +189,7 @@ button:focus-visible, input:focus-visible, select:focus-visible {
 .side-search input:focus { border-color: var(--action); }
 /* La lente esiste solo da collassata (vedi sotto) */
 .side-search-lens { display: none; }
-#sidebar.searching #session-list, #sidebar.searching .side-section .seg { display: none; }
+#sidebar.searching #session-list, #sidebar.searching .session-counters { display: none; }
 #open-search-results:not([hidden]) {
   flex: 1; min-height: 0; overflow-y: auto;
   display: flex; flex-direction: column; gap: 8px; padding: 0 calc(20px - var(--scrollbar-w)) 24px;

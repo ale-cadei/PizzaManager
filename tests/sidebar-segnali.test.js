@@ -17,7 +17,6 @@ const monta = (sessions, activeId, collassati = []) => {
   const sidebar = createSidebar({
     list, count: createElement('span'),
     storage: createStorage({
-      'aisess.collapsedGroups': JSON.stringify(collassati),
       'aisess.collapsedProjects': JSON.stringify(collassati),
     }),
     Icons: { markup: () => '' }, Slice: { markup: () => '' },
@@ -32,8 +31,8 @@ const monta = (sessions, activeId, collassati = []) => {
 
 ok('segnali: accendere «sta lavorando» non ricostruisce le card', () => {
   const { sidebar, cards, restore } = monta([
-    { id: 'a', type: 'claude', name: 'a', cwd: '/repo', alive: true, needsAttention: true },
-    { id: 'b', type: 'claude', name: 'b', cwd: '/repo', alive: true },
+    { id: 'a', type: 'claude', name: 'a', cwd: '/repo', projectRoot: '/repo', alive: true, needsAttention: true },
+    { id: 'b', type: 'claude', name: 'b', cwd: '/repo', projectRoot: '/repo', alive: true },
   ], null);
   try {
     const prima = cards();
@@ -52,8 +51,8 @@ ok('segnali: accendere «sta lavorando» non ricostruisce le card', () => {
 
 ok('segnali: «ha finito» si accende sulla card senza toccare le altre', () => {
   const { sidebar, cards, restore } = monta([
-    { id: 'a', type: 'claude', name: 'a', cwd: '/repo', alive: true },
-    { id: 'b', type: 'claude', name: 'b', cwd: '/repo', alive: true },
+    { id: 'a', type: 'claude', name: 'a', cwd: '/repo', projectRoot: '/repo', alive: true },
+    { id: 'b', type: 'claude', name: 'b', cwd: '/repo', projectRoot: '/repo', alive: true },
   ], null);
   try {
     const prima = cards();
@@ -72,9 +71,9 @@ ok('segnali: «ha finito» si accende sulla card senza toccare le altre', () => 
    resta finché dentro c'è almeno una sessione che ha finito. */
 ok('segnali: a gruppo chiuso il lampeggio passa sulla linguetta', () => {
   const { sidebar, headers, restore } = monta([
-    { id: 'a', type: 'claude', name: 'a', cwd: '/repo', alive: true },
-    { id: 'b', type: 'claude', name: 'b', cwd: '/repo', alive: true },
-  ], null, ['claude']);
+    { id: 'a', type: 'claude', name: 'a', cwd: '/repo', projectRoot: '/repo', alive: true },
+    { id: 'b', type: 'claude', name: 'b', cwd: '/repo', projectRoot: '/repo', alive: true },
+  ], null, ['/repo']);
   try {
     const cap = headers()[0];
     assert.ok(!cap.classes.has('needs-attention'), 'la linguetta lampeggia senza motivo');
@@ -90,7 +89,7 @@ ok('segnali: a gruppo chiuso il lampeggio passa sulla linguetta', () => {
 
 ok('segnali: una sessione non disegnata lo dice, non fallisce in silenzio', () => {
   const { sidebar, restore } = monta([
-    { id: 'a', type: 'claude', name: 'a', cwd: '/repo', alive: true },
+    { id: 'a', type: 'claude', name: 'a', cwd: '/repo', projectRoot: '/repo', alive: true },
   ], null);
   try {
     assert.equal(sidebar.signal('mai-vista', { running: true }), false,
@@ -102,7 +101,7 @@ ok('segnali: una sessione non disegnata lo dice, non fallisce in silenzio', () =
    più sulla card; spegnere il lampeggio la toglie sempre. */
 ok('segnali: il permesso ha la sua classe e il suo titolo, e si spegne col lampeggio', () => {
   const { sidebar, cards, restore } = monta([
-    { id: 'a', type: 'claude', name: 'a', cwd: '/repo', alive: true },
+    { id: 'a', type: 'claude', name: 'a', cwd: '/repo', projectRoot: '/repo', alive: true },
   ], null);
   try {
     sidebar.signal('a', { needsAttention: true, permission: true });
@@ -118,7 +117,7 @@ ok('segnali: il permesso ha la sua classe e il suo titolo, e si spegne col lampe
 
 ok('segnali: una card disegnata con il permesso nasce col ritmo rapido', () => {
   const { cards, restore } = monta([
-    { id: 'a', type: 'claude', name: 'a', cwd: '/repo', alive: true, needsAttention: true, attentionKind: 'permission' },
+    { id: 'a', type: 'claude', name: 'a', cwd: '/repo', projectRoot: '/repo', alive: true, needsAttention: true, attentionKind: 'permission' },
   ], null);
   try {
     assert.ok(cards()[0].classes.has('needs-permission'));
@@ -128,9 +127,9 @@ ok('segnali: una card disegnata con il permesso nasce col ritmo rapido', () => {
 
 ok('segnali: a gruppo chiuso anche il permesso passa sulla linguetta', () => {
   const { sidebar, headers, restore } = monta([
-    { id: 'a', type: 'claude', name: 'a', cwd: '/repo', alive: true },
-    { id: 'b', type: 'claude', name: 'b', cwd: '/repo', alive: true },
-  ], null, ['claude']);
+    { id: 'a', type: 'claude', name: 'a', cwd: '/repo', projectRoot: '/repo', alive: true },
+    { id: 'b', type: 'claude', name: 'b', cwd: '/repo', projectRoot: '/repo', alive: true },
+  ], null, ['/repo']);
   try {
     sidebar.signal('a', { needsAttention: true, permission: true });
     assert.ok(headers()[0].classes.has('needs-permission'));

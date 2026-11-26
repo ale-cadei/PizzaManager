@@ -32,7 +32,6 @@ function render({ mode = 'project', sessions = SESSIONS, worktrees = WORKTREES, 
     onSelect: () => {}, onClose: () => {}, onRename: () => {},
     ...callbacks,
   });
-  sidebar.setMode(mode);
   sidebar.render(sessions, null, worktrees);
   return { list, sidebar };
 }
@@ -149,19 +148,6 @@ ok('sidebar worktree: il nome del branch è testo, non HTML', () => {
     const branch = byClass(list, 'worktree-branch')[0];
     assert.strictEqual(branch.textContent, evil.branch);
     assert.strictEqual(branch.innerHTML, '', 'il branch è finito in innerHTML');
-  } finally { restore(); }
-});
-
-ok('sidebar worktree: per tipo niente sotto-sezioni, il branch sta sulla card', () => {
-  const restore = installDocument();
-  try {
-    const { list } = render({ mode: 'type' });
-    assert.strictEqual(byClass(list, 'worktree-section').length, 0);
-    const cards = byClass(list, 'session-item');
-    const wt = cards.find((c) => c.dataset.id === 'wt');
-    const main = cards.find((c) => c.dataset.id === 'main');
-    assert.match(wt.innerHTML, /⑂ feat\/x/);
-    assert.doesNotMatch(main.innerHTML, /⑂/);
   } finally { restore(); }
 });
 

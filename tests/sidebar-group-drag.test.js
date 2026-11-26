@@ -25,7 +25,6 @@ function setup(sessions, { mode = 'project', storage = createStorage() } = {}) {
     onSelect: () => {}, onClose: () => {}, onRename: () => {},
     onReorder: () => {},
   });
-  sidebar.setMode(mode);
   sidebar.render(sessions, null);
   return { restore, list, sidebar, storage };
 }
@@ -112,13 +111,6 @@ ok('gruppi: il rilascio si accetta su tutta la lista, anche fra due progetti', (
     const { over, drop } = dragGroup(list, 0, 2, 'bottom');
     assert.strictEqual(over.defaultPrevented, true);
     assert.strictEqual(drop.defaultPrevented, true);
-  } finally { restore(); }
-});
-
-ok('gruppi: per tipo le linguette non si trascinano (l ordine dei tipi e fisso)', () => {
-  const { restore, list } = setup([tab('a', '/p/alfa')], { mode: 'type' });
-  try {
-    assert.strictEqual(headerOf(groupsOf(list)[0]).draggable, false);
   } finally { restore(); }
 });
 

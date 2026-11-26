@@ -142,10 +142,8 @@
       </button>
     </div>
     <div class="side-section">SESSIONI APERTE <span id="count"></span>
-      <div class="seg" role="group" aria-label="Raggruppa le sessioni">
-        <button type="button" class="seg-btn" id="group-mode-type" aria-pressed="true" title="Raggruppa per tipo di sessione">Tipo</button>
-        <button type="button" class="seg-btn" id="group-mode-project" aria-pressed="false" title="Raggruppa per progetto (radice del repository)">Progetto</button>
-      </div>
+      <!-- Al lavoro / da vedere (docs/plans/99): li riempie sidebar.js -->
+      <div class="session-counters" id="session-counters" role="status" aria-live="polite"></div>
     </div>
     <div id="session-list"></div>
     <div id="open-search-results" role="status" aria-live="polite" hidden></div>

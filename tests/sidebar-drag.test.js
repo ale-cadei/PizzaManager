@@ -67,9 +67,9 @@ ok('drag: rilasciare sulla metà bassa mette la card sotto il bersaglio', () => 
 });
 
 ok('drag: il rilascio fuori dal gruppo di partenza non viene accettato', () => {
-  // Gruppo per tipo: 'a' è shell, 'z' è claude. Spostare 'a' sotto 'z' non
-  // avrebbe effetto (il gruppo dipende dal tipo), quindi il drop va rifiutato.
-  const { restore, cards, reorders } = setup([tab('a', 'shell'), tab('z', 'claude')]);
+  // Gruppo per progetto: 'a' sta in /p, 'z' in /q. Spostare 'a' sotto 'z' non
+  // avrebbe effetto (il gruppo dipende dalla radice), quindi il drop va rifiutato.
+  const { restore, cards, reorders } = setup([tab('a', 'shell', { projectRoot: '/p' }), tab('z', 'claude', { projectRoot: '/q' })]);
   try {
     const { over, drop } = drag(cards, 0, 1, 'top');
     assert.deepStrictEqual(reorders, [], 'ha riordinato tra gruppi diversi');
@@ -160,7 +160,7 @@ ok('drag: sotto l ultima card, nello spazio vuoto del gruppo, la card va in coda
 });
 
 ok('drag: passare sopra una card di un altro gruppo non muove il segnaposto', () => {
-  const { restore, cards, reorders } = setup([tab('a', 'shell'), tab('b', 'shell'), tab('c', 'claude')]);
+  const { restore, cards, reorders } = setup([tab('a', 'shell', { projectRoot: '/p' }), tab('b', 'shell', { projectRoot: '/p' }), tab('c', 'claude', { projectRoot: '/q' })]);
   try {
     const body = cards[0].parentNode;
     const order = () => body.children.filter((n) => n.classes.has('session-item')).map((n) => n.dataset.id);
@@ -203,7 +203,6 @@ ok('drag: in modalità progetto il gruppo è il progetto, non il tipo', () => {
       onSelect: () => {}, onClose: () => {}, onRename: () => {},
       onReorder: (movedId, targetId, opts) => reorders.push([movedId, targetId, opts.before]),
     });
-    sidebar.setMode('project');
     sidebar.render(sessions, null);
     const cards = descendants(list).filter((n) => n.classes.has('session-item'));
     cards.forEach((n, i) => { n.rect = { top: i * 40, left: 0, width: 200, height: 40 }; });

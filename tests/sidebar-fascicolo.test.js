@@ -13,7 +13,7 @@ const { createSidebar, sheetCount } = require('../renderer/sidebar');
 
 function render(sessions, activeId, { collapsed = [] } = {}) {
   const list = createElement('div');
-  const storage = createStorage({ 'aisess.collapsedGroups': JSON.stringify(collapsed) });
+  const storage = createStorage({ 'aisess.collapsedProjects': JSON.stringify(collapsed) });
   const sidebar = createSidebar({
     list, count: createElement('span'), storage,
     Icons: { markup: () => '' }, Slice: { markup: () => '' },
@@ -24,7 +24,7 @@ function render(sessions, activeId, { collapsed = [] } = {}) {
   return descendants(list).filter((n) => n.classes.has('session-group'));
 }
 
-const session = (id, type = 'claude') => ({ id, type, name: id, cwd: '/repo', alive: true });
+const session = (id, type = 'claude', projectRoot = '/repo') => ({ id, type, name: id, cwd: projectRoot, projectRoot, alive: true });
 
 ok('fascicolo: aperto non ha fogli, le sessioni si vedono già', () => {
   for (const n of [0, 1, 2, 3, 40]) {
@@ -46,9 +46,9 @@ ok('fascicolo: il gruppo dichiara al CSS quanti fogli disegnare', () => {
     const tre = [session('a'), session('b'), session('c')];
     const [aperto] = render(tre, null);
     assert.strictEqual(aperto.dataset.sheets, '0', 'da aperto i fogli non si devono vedere');
-    const [chiusoTre] = render(tre, null, { collapsed: ['claude'] });
+    const [chiusoTre] = render(tre, null, { collapsed: ['/repo'] });
     assert.strictEqual(chiusoTre.dataset.sheets, '2');
-    const [chiusoUno] = render([session('a')], null, { collapsed: ['claude'] });
+    const [chiusoUno] = render([session('a')], null, { collapsed: ['/repo'] });
     assert.strictEqual(chiusoUno.dataset.sheets, '1');
   } finally { restore(); }
 });
@@ -67,12 +67,12 @@ ok('fascicolo: la linguetta e il «+» stanno sulla stessa riga, il pannello sot
 ok('fascicolo: quello con la sessione in primo piano alza i bordi, aperto o chiuso', () => {
   const restore = installDocument();
   try {
-    const sessions = [session('a'), session('b', 'shell')];
-    // I gruppi escono in TYPE_ORDER: il terminale prima di Claude
-    const [shell, claude] = render(sessions, 'a');
-    assert.ok(claude.classes.has('is-focused'), 'il gruppo della sessione attiva non è segnalato');
-    assert.ok(!shell.classes.has('is-focused'), 'un gruppo senza la sessione attiva non va segnalato');
-    const [, chiuso] = render(sessions, 'a', { collapsed: ['claude'] });
+    const sessions = [session('a', 'claude', '/zeta'), session('b', 'shell', '/alfa')];
+    // I gruppi escono in ordine alfabetico: alfa prima di zeta
+    const [alfa, zeta] = render(sessions, 'a');
+    assert.ok(zeta.classes.has('is-focused'), 'il gruppo della sessione attiva non è segnalato');
+    assert.ok(!alfa.classes.has('is-focused'), 'un gruppo senza la sessione attiva non va segnalato');
+    const [, chiuso] = render(sessions, 'a', { collapsed: ['/zeta'] });
     assert.ok(chiuso.classes.has('is-focused'), 'da collassato il fascicolo attivo perde il bordo');
   } finally { restore(); }
 });

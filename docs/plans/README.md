@@ -103,6 +103,7 @@ quel file ha tutto il contesto per eseguirlo, senza aver letto gli altri.
 | 96 | [`feat/ssh-diretto`](96-ssh-diretto.md) — nel «Dove» della nuova sessione «Altro server…»: `utente@host:porta` scritto a mano, poi fra i recenti | 93 | ~3h | fatto, smoke da fare |
 | 97 | [`feat/copilot-support`](97-copilot.md) — sessione GitHub Copilot CLI: nuova sessione, Resume, profili, colore | — | ~½ g | fatto, da mergiare |
 | 98 | [`feat/editor-selezione-multipla`](98-editor-selezione-multipla.md) — albero dell'editor: Ctrl+click e Shift+click per scegliere più righe, copia/taglia/incolla di tutte, anche fra editor diversi | 95 | ~½ g | fatto, smoke da fare |
+| 99 | [`feat/sidebar-contatori`](99-sidebar-contatori.md) — via il selettore Tipo \| Progetto: gruppi sempre per progetto, al suo posto i contatori «al lavoro» e «da vedere» | — | ~½ g | fatto, smoke da fare |
 
 **3 e 4 sono paralleli** fra loro (toccano parti diverse), ma entrambi dopo il 2.
 **7 non è in coda**: è una proposta di ergonomia, il suo caso d'uso è già

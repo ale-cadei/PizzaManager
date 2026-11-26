@@ -9,7 +9,7 @@ const ShellSearch = require('../renderer/shell-search');
 const ShellIcons = require('../renderer/shell-icons');
 
 test('sidebar: risultati shell e Claude mostrano tipo e logo, e aprono la scheda giusta', async () => {
-  const nodes = new Map(['#session-list', '#count', '#group-mode-type', '#group-mode-project', '#open-search', '#sidebar', '#open-search-results']
+  const nodes = new Map(['#session-list', '#count', '#session-counters', '#open-search', '#sidebar', '#open-search-results']
     .map((selector) => [selector, createElement('div')]));
   nodes.get('#open-search').value = 'git ';
   const tabs = new Map([

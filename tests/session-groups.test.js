@@ -1,34 +1,13 @@
 const assert = require('node:assert');
 const { test: ok } = require('node:test');
 
-/* Raggruppamento delle sessioni aperte nella sidebar: per tipo (default) o per
-   progetto. Il modulo sta in renderer/ perché il renderer non ha require e non
+/* Raggruppamento delle sessioni aperte nella sidebar: sempre per progetto
+   (docs/plans/99). Il modulo sta in renderer/ perché il renderer non ha require e non
    potrebbe importarlo da lib/; il wrapper UMD lo rende comunque testabile qui. */
 const { groupSessions, worktreeOf, relativeSubpath, shortPath, TYPE_ORDER, TYPE_LABELS, NO_PROJECT_LABEL } = require('../renderer/session-groups');
 
-const byType = (sessions) => groupSessions(sessions, { mode: 'type', typeOrder: TYPE_ORDER, typeLabels: TYPE_LABELS });
-const byProject = (sessions) => groupSessions(sessions, { mode: 'project' });
+const byProject = (sessions) => groupSessions(sessions);
 const shape = (groups) => groups.map((g) => [g.label, g.items.map((s) => s.id)]);
-
-ok('gruppi per tipo: ordine fisso, etichette leggibili, tipi sconosciuti in coda', () => {
-  const groups = byType([
-    { id: 'a', type: 'claude' },
-    { id: 'b', type: 'shell' },
-    { id: 'c', type: 'futuro' },
-    { id: 'd', type: 'claude' },
-  ]);
-  assert.deepStrictEqual(shape(groups), [
-    ['Terminale', ['b']],
-    ['Claude', ['a', 'd']],
-    ['futuro', ['c']],
-  ]);
-  assert.deepStrictEqual(groups.map((g) => g.key), ['shell', 'claude', 'futuro']);
-  assert.ok(groups.every((g) => g.kind === 'type'));
-});
-
-ok('gruppi per tipo: i tipi senza sessioni aperte non producono gruppi vuoti', () => {
-  assert.deepStrictEqual(shape(byType([{ id: 'a', type: 'codex' }])), [['Codex', ['a']]]);
-});
 
 ok('gruppi per progetto: ordine alfabetico, etichetta = nome della cartella', () => {
   const groups = byProject([
@@ -72,10 +51,11 @@ ok('gruppi: gli input non vengono mutati e i gruppi sono strutture nuove', () =>
   assert.deepStrictEqual(sessions, copy, "l'array di partenza è stato toccato");
 });
 
-ok('gruppi: senza modalità si raggruppa per tipo, e un input non valido non lancia', () => {
-  assert.deepStrictEqual(shape(groupSessions([{ id: 'a', type: 'shell' }], { typeLabels: TYPE_LABELS })), [['Terminale', ['a']]]);
+ok('gruppi: sempre per progetto, anche senza opzioni, e un input non valido non lancia', () => {
+  const groups = groupSessions([{ id: 'a', type: 'shell', projectRoot: '/repo' }, { id: 'b', type: 'claude', projectRoot: '/repo' }]);
+  assert.deepStrictEqual(groups.map((g) => [g.kind, g.key, g.items.map((s) => s.id)]), [['project', '/repo', ['a', 'b']]]);
   assert.deepStrictEqual(groupSessions(null), []);
-  assert.deepStrictEqual(groupSessions(undefined, { mode: 'project' }), []);
+  assert.deepStrictEqual(groupSessions(undefined), []);
 });
 
 ok('sottopath: si mostra solo quando la sessione non sta nella radice del progetto', () => {
@@ -102,7 +82,7 @@ ok('gruppi per progetto: un ordine scelto dall utente vince su quello alfabetico
     { id: 'a', type: 'shell', projectRoot: '/p/alfa' },
     { id: 'b', type: 'shell', projectRoot: '/p/beta' },
     { id: 'c', type: 'shell', projectRoot: '/p/gamma' },
-  ], { mode: 'project', projectOrder: ['/p/gamma', '/p/alfa'] });
+  ], { projectOrder: ['/p/gamma', '/p/alfa'] });
   // I progetti mai spostati vanno in coda, fra loro in ordine alfabetico
   assert.deepStrictEqual(shape(groups), [['gamma', ['c']], ['alfa', ['a']], ['beta', ['b']]]);
 });
@@ -111,7 +91,7 @@ ok('gruppi per progetto: con un ordine salvato «Senza directory» resta comunqu
   const groups = groupSessions([
     { id: 'a', type: 'shell', projectRoot: null },
     { id: 'b', type: 'shell', projectRoot: '/p/beta' },
-  ], { mode: 'project', projectOrder: ['', '/p/beta', '/p/sparito'] });
+  ], { projectOrder: ['', '/p/beta', '/p/sparito'] });
   assert.deepStrictEqual(shape(groups), [['beta', ['b']], [NO_PROJECT_LABEL, ['a']]]);
 });
 
@@ -125,7 +105,7 @@ const WORKTREES = {
     { path: '/src/progetto.worktrees/vuoto', branch: 'vuoto', base: null },
   ],
 };
-const withWorktrees = (sessions, worktrees = WORKTREES) => groupSessions(sessions, { mode: 'project', worktrees });
+const withWorktrees = (sessions, worktrees = WORKTREES) => groupSessions(sessions, { worktrees });
 
 ok('worktree: le sessioni di un worktree finiscono nella sua sotto-sezione, anche da una sottocartella', () => {
   const [g] = withWorktrees([
@@ -155,22 +135,19 @@ ok('worktree: una cartella che inizia come il worktree non ci finisce dentro', (
 ok('worktree: senza elenco dei worktree ogni gruppo progetto ne ha uno vuoto, e il resto non cambia', () => {
   const sessions = [{ id: 'a', type: 'shell', cwd: '/src/progetto/x', projectRoot: '/src/progetto' }, { id: 'b', type: 'shell', projectRoot: null }];
   for (const worktrees of [undefined, null, 'boh', { '/altro': [{ path: '/altro.worktrees/y', branch: 'y' }] }]) {
-    const groups = groupSessions(sessions, { mode: 'project', worktrees });
+    const groups = groupSessions(sessions, { worktrees });
     assert.deepStrictEqual(shape(groups), [['progetto', ['a']], [NO_PROJECT_LABEL, ['b']]], String(worktrees));
     assert.ok(groups.every((g) => Array.isArray(g.worktrees) && g.worktrees.length === 0), String(worktrees));
   }
 });
 
-ok('worktree: «Senza directory» non riceve worktree, e per tipo non ci sono sotto-sezioni', () => {
+ok('worktree: «Senza directory» non riceve worktree', () => {
   const sessions = [
     { id: 'wt', type: 'claude', cwd: '/src/progetto.worktrees/feat-x', projectRoot: '/src/progetto' },
     { id: 'x', type: 'shell', projectRoot: null },
   ];
   const project = withWorktrees(sessions);
   assert.deepStrictEqual(project.find((g) => g.key === '').worktrees, []);
-  const types = groupSessions(sessions, { mode: 'type', worktrees: WORKTREES });
-  assert.deepStrictEqual(shape(types), [['Terminale', ['x']], ['Claude', ['wt']]], 'per tipo una sessione di worktree sparisce');
-  assert.ok(types.every((g) => g.worktrees === undefined));
 });
 
 ok('worktree: su Windows il worktree si riconosce coi backslash', () => {
@@ -213,7 +190,7 @@ ok('groupSessions per progetto: stessa radice su due macchine = due gruppi, host
     { id: 'b', type: 'claude', cwd: '/srv/app', projectRoot: '/srv/app', env: 'ssh:nas' },
     { id: 'c', type: 'shell', cwd: '~/app', projectRoot: '~/app', env: 'wsl:Debian' },
   ];
-  const groups = Groups.groupSessions(sessions, { mode: 'project' });
+  const groups = Groups.groupSessions(sessions);
   const byKey = Object.fromEntries(groups.map((g) => [g.key, g]));
   assert.deepStrictEqual(Object.keys(byKey).sort(), ['/srv/app', 'ssh:nas|/srv/app', 'wsl:Debian|~/app']);
   assert.strictEqual(byKey['ssh:nas|/srv/app'].label, 'nas · srv/app');
@@ -227,7 +204,7 @@ ok('groupSessions per progetto: stessa radice su due macchine = due gruppi, host
 ok('gruppo remoto: niente worktree, anche se la radice coincide con una locale che ne ha', () => {
   const worktrees = { '/srv/app': [{ path: '/srv/app-wt', branch: 'x' }] };
   const s = { id: 'b', type: 'shell', cwd: '/srv/app-wt', projectRoot: '/srv/app', env: 'ssh:nas' };
-  const [g] = Groups.groupSessions([s], { mode: 'project', worktrees });
+  const [g] = Groups.groupSessions([s], { worktrees });
   assert.deepStrictEqual(g.worktrees, []);
   assert.strictEqual(Groups.worktreeOf(s, worktrees), null);
 });

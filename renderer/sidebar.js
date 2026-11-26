@@ -183,6 +183,7 @@
     const paintCounters = createCounters(deps.counters, (key) => {
       filters = filters.includes(key) ? filters.filter((k) => k !== key) : [...filters, key];
       kept = new Set();
+      filterCollapsed = new Set();
       if (lastRender) render(...lastRender);
       else refreshCounters();
     });
@@ -238,11 +239,17 @@
     /* Worktree per radice dell'ultimo render: la card ci legge il suo branch */
     let shownWorktrees = {};
 
-    /** Insieme dei gruppi collassati. */
+    /* Col filtro i gruppi partono aperti (un gruppo chiuso nasconderebbe le
+       sessioni chieste) ma si possono chiudere: quei collassi stanno solo qui,
+       in memoria, e si azzerano a ogni cambio di filtro (docs/plans/104). */
+    let filterCollapsed = new Set();
+
+    /** Insieme dei gruppi collassati: quelli salvati, o col filtro quelli del filtro. */
     function collapsedSet() {
-      return collapsedProjects;
+      return filters.length ? filterCollapsed : collapsedProjects;
     }
     function saveCollapsed() {
+      if (filters.length) return;
       writeSet(storage, COLLAPSED_PROJECTS_KEY, collapsedProjects);
     }
     /** Chiave del gruppo a cui appartiene una scheda: la radice del progetto. */
@@ -754,9 +761,8 @@
         // la posizione delle card resta stabile quando il gruppo cresce.
         // Un gruppo a metà chiusura si ridisegna già chiuso: riaprirlo per un
         // render arrivato da fuori lo farebbe lampeggiare
-        // Col filtro i gruppi si vedono aperti: un gruppo chiuso nasconderebbe
-        // proprio le sessioni chieste. I collassi salvati non cambiano.
-        const collapsed = !filters.length && (collapsedSet().has(g.key) || folding.has(g.key));
+        // Col filtro collapsedSet() è quello del filtro: parte vuoto, i salvati non cambiano
+        const collapsed = collapsedSet().has(g.key) || folding.has(g.key);
         // Le sessioni del gruppo, comprese quelle nei suoi worktree
         const allItems = [...g.items, ...(g.worktrees || []).flatMap((w) => w.items)];
         const hasActive = allItems.some((t) => t.id === activeId);

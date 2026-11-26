@@ -125,6 +125,29 @@ ok('col filtro i gruppi chiusi si mostrano aperti, senza toccare i collassi salv
   } finally { m.restore(); }
 });
 
+ok('col filtro un gruppo si può chiudere e riaprire, senza toccare i collassi salvati', () => {
+  const storage = createStorage({});
+  const m = mount(storage);
+  try {
+    const all = [...sessions(), s('x', { running: true, projectRoot: '/altro', cwd: '/altro' })];
+    m.sidebar.render(all, 'a');
+    fire(m.working, 'click');
+    assert.deepStrictEqual(m.visibleCards(), ['x', 'a', 'd']);
+    const header = (root) => descendants(m.list).find((n) => n.classes.has('group-header') && n.title && n.title.includes(root));
+    fire(header('/repo'), 'click');
+    assert.deepStrictEqual(m.visibleCards(), ['x'], 'col filtro il gruppo non si chiude');
+    assert.strictEqual(storage.getItem('aisess.collapsedProjects'), null, 'il collasso col filtro è finito nei salvati');
+    fire(header('/repo'), 'click');
+    assert.deepStrictEqual(m.visibleCards(), ['x', 'a', 'd'], 'col filtro il gruppo non si riapre');
+    fire(header('/repo'), 'click');
+    fire(m.done, 'click');
+    assert.deepStrictEqual(m.visibleCards(), ['x', 'a', 'b', 'd'], 'cambiando filtro i gruppi devono ripartire aperti');
+    fire(m.done, 'click');
+    fire(m.working, 'click');
+    assert.deepStrictEqual(m.visibleCards(), ['x', 'a', 'b', 'c', 'd'], 'senza filtro tornano i collassi salvati');
+  } finally { m.restore(); }
+});
+
 ok('col filtro una sessione che smette di lavorare resta in lista, senza ridisegnare', () => {
   const m = mount();
   try {

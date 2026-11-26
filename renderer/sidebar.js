@@ -111,37 +111,81 @@
     };
   }
 
+  /* Chi tiene ogni filtro dei contatori (docs/plans/100): stessi criteri di
+     sessionCounts, così il numero sul bottone è quello delle card che restano. */
+  const FILTERS = {
+    working: (t) => !!(t && t.running),
+    done: (t) => !!(t && t.needsAttention),
+  };
+
+  /**
+   * Le sessioni che passano il filtro dei contatori; senza filtro (o con uno
+   * sconosciuto) tutte.
+   * @param {object[]} sessions
+   * @param {'working'|'done'|null} filter
+   */
+  function filterSessions(sessions, filter) {
+    const list = Array.isArray(sessions) ? sessions : [];
+    const keep = filter && FILTERS[filter];
+    return keep ? list.filter(keep) : list;
+  }
+
   const COUNTERS = [
-    { key: 'working', cls: 'is-working', text: (n) => `${n} al lavoro`, title: 'Sessioni che stanno lavorando' },
-    { key: 'done', cls: 'is-done', text: (n) => `${n} da vedere`, title: 'Sessioni che hanno finito (o chiedono un permesso) e non hai ancora guardato' },
+    { key: 'working', cls: 'is-working', text: (n) => `${n} al lavoro`, title: 'Sessioni che stanno lavorando. Clic: mostra solo queste' },
+    { key: 'done', cls: 'is-done', text: (n) => `${n} da vedere`, title: 'Sessioni che hanno finito (o chiedono un permesso) e non hai ancora guardato. Clic: mostra solo queste' },
   ];
 
-  /** I due contatori dentro `host`, nascosti finché valgono zero. */
-  function createCounters(host) {
+  /**
+   * I due contatori dentro `host`, nascosti finché valgono zero. Sono bottoni
+   * (docs/plans/100): il click passa la chiave a `onToggle`, `aria-pressed` e
+   * `is-active` dicono quale filtro è acceso.
+   */
+  function createCounters(host, onToggle) {
     if (!host || typeof document === 'undefined') return () => {};
-    const spans = COUNTERS.map((c) => {
-      const span = document.createElement('span');
-      span.className = `session-counter ${c.cls}`;
-      span.title = c.title;
-      span.hidden = true;
-      host.appendChild(span);
-      return span;
+    const buttons = COUNTERS.map((c) => {
+      const button = document.createElement('button');
+      button.setAttribute('type', 'button');
+      button.setAttribute('aria-pressed', 'false');
+      button.className = `session-counter ${c.cls}`;
+      button.title = c.title;
+      button.hidden = true;
+      button.onclick = () => onToggle(c.key);
+      host.appendChild(button);
+      return button;
     });
-    return (counts) => COUNTERS.forEach((c, i) => {
+    return (counts, active) => COUNTERS.forEach((c, i) => {
       const n = counts[c.key];
-      spans[i].hidden = !n;
-      spans[i].textContent = n ? c.text(n) : '';
+      const button = buttons[i];
+      button.hidden = !n;
+      button.textContent = n ? c.text(n) : '';
+      button.setAttribute('aria-pressed', String(active === c.key));
+      button.classList.toggle('is-active', active === c.key);
     });
   }
 
   function createSidebar(deps) {
     const { list, count, storage, Icons, Slice, Groups, escapeHtml, onSelect, onClose, onRename } = deps;
     const Commands = deps.Commands || null;
-    const paintCounters = createCounters(deps.counters);
-    /* Stato delle sessioni mostrate, per i contatori: signal() lo aggiorna
-       senza passare dal render (che farebbe ripartire i lampeggi). */
+    /* Filtro acceso dai contatori (docs/plans/100): null = tutte. Non si
+       salva: riaprendo l'app la sidebar riparte completa. */
+    let filter = null;
+    const paintCounters = createCounters(deps.counters, (key) => {
+      filter = filter === key ? null : key;
+      if (lastRender) render(...lastRender);
+      else refreshCounters();
+    });
+    /* Stato di TUTTE le sessioni aperte, anche quelle nascoste dal filtro, per
+       i contatori: signal() lo aggiorna senza passare dal render (che farebbe
+       ripartire i lampeggi). */
     let shownStates = new Map();
-    const refreshCounters = () => paintCounters(sessionCounts([...shownStates.values()]));
+    /** Ridipinge i contatori; un filtro rimasto senza sessioni si spegne (e lo dice). */
+    const refreshCounters = () => {
+      const counts = sessionCounts([...shownStates.values()]);
+      const emptied = !!filter && !counts[filter];
+      if (emptied) filter = null;
+      paintCounters(counts, filter);
+      return emptied;
+    };
     const onReorder = typeof deps.onReorder === 'function' ? deps.onReorder : null;
     /* Creare una sessione è affare del renderer (dialog, tipo, account): la
        sidebar segnala solo in quale radice l'utente la vuole. */
@@ -534,7 +578,7 @@
       return b;
     }
 
-    /** ⤒ sulla testata: porta il gruppo in cima alla lista, sotto «SESSIONI APERTE». */
+    /** ⤒ sulla testata: porta il gruppo in cima alla lista, sotto «APERTE». */
     function createToTopButton(g, group) {
       const b = document.createElement('button');
       b.className = 'group-top';
@@ -581,11 +625,22 @@
       if ('running' in flags) p.card.classList.toggle('is-running', !!flags.running);
       const state = shownStates.get(id);
       if (state) {
-        shownStates.set(id, {
+        const next = {
           running: 'running' in flags ? !!flags.running : state.running,
           needsAttention: 'needsAttention' in flags ? !!flags.needsAttention : state.needsAttention,
-        });
-        refreshCounters();
+        };
+        shownStates.set(id, next);
+        const active = filter;
+        // Col filtro la card che non ci rientra più esce, e un filtro rimasto a
+        // zero si spegne: in entrambi i casi la lista va rifatta
+        if (refreshCounters() || (active && !FILTERS[active](next))) {
+          // L'ultimo render ha lo stato di prima: gli si passa quello nuovo
+          if (lastRender) {
+            const [sessions, activeId, worktrees] = lastRender;
+            render(sessions.map((t) => (t.id === id ? { ...t, ...next } : t)), activeId, worktrees);
+          }
+          return true;
+        }
       }
       if ('needsAttention' in flags) {
         const permission = !!flags.needsAttention && !!flags.permission;
@@ -679,7 +734,9 @@
         list.innerHTML = '<p class="muted" style="font-size:12px">Nessuna sessione aperta.<br>Avviane una con ＋ Nuova sessione.</p>';
         return;
       }
-      const groups = Groups.groupSessions(sessions, {
+      // I contatori e `(N)` contano tutte; si disegnano solo quelle del filtro
+      const visible = filterSessions(sessions, filter);
+      const groups = Groups.groupSessions(visible, {
         projectOrder,
         // Senza chi disegna le sotto-sezioni le sessioni dei worktree restano
         // fra quelle del progetto, invece di sparire
@@ -691,7 +748,9 @@
         // la posizione delle card resta stabile quando il gruppo cresce.
         // Un gruppo a metà chiusura si ridisegna già chiuso: riaprirlo per un
         // render arrivato da fuori lo farebbe lampeggiare
-        const collapsed = collapsedSet().has(g.key) || folding.has(g.key);
+        // Col filtro i gruppi si vedono aperti: un gruppo chiuso nasconderebbe
+        // proprio le sessioni chieste. I collassi salvati non cambiano.
+        const collapsed = !filter && (collapsedSet().has(g.key) || folding.has(g.key));
         // Le sessioni del gruppo, comprese quelle nei suoi worktree
         const allItems = [...g.items, ...(g.worktrees || []).flatMap((w) => w.items)];
         const hasActive = allItems.some((t) => t.id === activeId);
@@ -769,5 +828,5 @@
     return { render, signal, expandGroupOf, groupKeyFor };
   }
 
-  return { createSidebar, sessionCounts, sheetCount, DOUBLE_CLICK_MS, EXPORTABLE_TYPES };
+  return { createSidebar, sessionCounts, filterSessions, sheetCount, DOUBLE_CLICK_MS, EXPORTABLE_TYPES };
 });

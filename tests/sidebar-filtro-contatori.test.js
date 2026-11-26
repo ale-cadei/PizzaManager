@@ -1,0 +1,131 @@
+/* Filtro dai contatori (docs/plans/100): un click su «N al lavoro» o «N da
+   vedere» lascia nella sidebar solo quelle sessioni, un secondo click le
+   rimostra tutte. */
+const fs = require('node:fs');
+const path = require('node:path');
+const assert = require('node:assert');
+const { test: ok } = require('node:test');
+const { installDocument, createElement, descendants, createStorage, fire } = require('./fake-dom');
+const Groups = require('../renderer/session-groups');
+const { createSidebar, filterSessions } = require('../renderer/sidebar');
+
+function mount(storage = createStorage({})) {
+  const restore = installDocument();
+  const list = createElement('div');
+  const counters = createElement('div');
+  const sidebar = createSidebar({
+    list, count: createElement('span'), counters, storage,
+    Icons: { markup: () => '' }, Slice: { markup: () => '' },
+    Groups, escapeHtml: (s) => String(s),
+    onSelect: () => {}, onClose: () => {}, onRename: () => {},
+  });
+  const [working, done] = counters.children;
+  const cards = () => descendants(list).filter((n) => n.classes.has('session-item')).map((n) => n.dataset.id);
+  const visibleCards = () => descendants(list)
+    .filter((n) => n.classes.has('session-group-body') || n.classes.has('group-body'))
+    .filter((b) => !b.hidden)
+    .flatMap((b) => descendants(b).filter((n) => n.classes.has('session-item')).map((n) => n.dataset.id));
+  const shown = () => counters.children.filter((c) => !c.hidden).map((c) => c.textContent);
+  return { sidebar, list, working, done, cards, visibleCards, shown, restore };
+}
+
+const s = (id, extra = {}) => ({ id, type: 'claude', name: id, cwd: '/repo', projectRoot: '/repo', alive: true, ...extra });
+const sessions = () => [s('a', { running: true }), s('b', { needsAttention: true }), s('c'), s('d', { running: true })];
+
+ok('filterSessions: nessun filtro le lascia tutte, gli altri tengono solo le loro', () => {
+  const all = sessions();
+  assert.deepStrictEqual(filterSessions(all, null).map((t) => t.id), ['a', 'b', 'c', 'd']);
+  assert.deepStrictEqual(filterSessions(all, 'working').map((t) => t.id), ['a', 'd']);
+  assert.deepStrictEqual(filterSessions(all, 'done').map((t) => t.id), ['b']);
+  assert.deepStrictEqual(filterSessions(all, 'boh').map((t) => t.id), ['a', 'b', 'c', 'd']);
+});
+
+ok('i contatori sono bottoni premibili', () => {
+  const m = mount();
+  try {
+    assert.strictEqual(m.working.tag, 'button');
+    assert.strictEqual(m.working.getAttribute('aria-pressed'), 'false');
+    assert.strictEqual(m.done.getAttribute('type'), 'button');
+  } finally { m.restore(); }
+});
+
+ok('click su «al lavoro»: solo le sessioni che lavorano; secondo click: tutte', () => {
+  const m = mount();
+  try {
+    m.sidebar.render(sessions(), 'a');
+    fire(m.working, 'click');
+    assert.deepStrictEqual(m.cards(), ['a', 'd']);
+    assert.strictEqual(m.working.getAttribute('aria-pressed'), 'true');
+    assert.ok(m.working.classes.has('is-active'));
+    // I contatori contano sempre tutte, non solo quelle filtrate
+    assert.deepStrictEqual(m.shown(), ['2 al lavoro', '1 da vedere']);
+    fire(m.working, 'click');
+    assert.deepStrictEqual(m.cards(), ['a', 'b', 'c', 'd']);
+    assert.strictEqual(m.working.getAttribute('aria-pressed'), 'false');
+  } finally { m.restore(); }
+});
+
+ok('click su «da vedere» dopo «al lavoro»: il filtro passa all altro', () => {
+  const m = mount();
+  try {
+    m.sidebar.render(sessions(), 'a');
+    fire(m.working, 'click');
+    fire(m.done, 'click');
+    assert.deepStrictEqual(m.cards(), ['b']);
+    assert.strictEqual(m.working.getAttribute('aria-pressed'), 'false');
+    assert.strictEqual(m.done.getAttribute('aria-pressed'), 'true');
+  } finally { m.restore(); }
+});
+
+ok('col filtro i gruppi chiusi si mostrano aperti, senza toccare i collassi salvati', () => {
+  const storage = createStorage({ 'aisess.collapsedProjects': JSON.stringify(['/repo']) });
+  const m = mount(storage);
+  try {
+    m.sidebar.render(sessions(), 'a');
+    assert.deepStrictEqual(m.visibleCards(), []);
+    fire(m.done, 'click');
+    assert.deepStrictEqual(m.visibleCards(), ['b']);
+    fire(m.done, 'click');
+    assert.deepStrictEqual(m.visibleCards(), []);
+    assert.deepStrictEqual(JSON.parse(storage.getItem('aisess.collapsedProjects')), ['/repo']);
+  } finally { m.restore(); }
+});
+
+ok('col filtro una sessione che smette di lavorare esce dalla lista', () => {
+  const m = mount();
+  try {
+    m.sidebar.render(sessions(), 'a');
+    fire(m.working, 'click');
+    assert.strictEqual(m.sidebar.signal('a', { running: false }), true);
+    assert.deepStrictEqual(m.cards(), ['d']);
+  } finally { m.restore(); }
+});
+
+ok('col filtro una sessione nascosta che si mette al lavoro chiede un nuovo render', () => {
+  const m = mount();
+  try {
+    const all = sessions();
+    m.sidebar.render(all, 'a');
+    fire(m.working, 'click');
+    assert.strictEqual(m.sidebar.signal('c', { running: true }), false);
+    m.sidebar.render(all.map((t) => (t.id === 'c' ? { ...t, running: true } : t)), 'a');
+    assert.deepStrictEqual(m.cards(), ['a', 'c', 'd']);
+  } finally { m.restore(); }
+});
+
+ok('quando il contatore filtrato va a zero il filtro si toglie da solo', () => {
+  const m = mount();
+  try {
+    m.sidebar.render(sessions(), 'a');
+    fire(m.done, 'click');
+    m.sidebar.signal('b', { needsAttention: false });
+    assert.deepStrictEqual(m.cards(), ['a', 'b', 'c', 'd']);
+    assert.strictEqual(m.done.getAttribute('aria-pressed'), 'false');
+  } finally { m.restore(); }
+});
+
+ok('index.html: la sezione si chiama «Aperte»', () => {
+  const html = fs.readFileSync(path.join(__dirname, '..', 'renderer', 'index.html'), 'utf8');
+  assert.ok(/<div class="side-section">APERTE </.test(html));
+  assert.ok(!html.includes('SESSIONI APERTE'));
+});

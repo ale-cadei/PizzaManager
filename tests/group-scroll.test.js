@@ -2,7 +2,7 @@ const assert = require('node:assert');
 const { test: ok } = require('node:test');
 
 /* Il tasto ⤒ di un gruppo fa scorrere la lista finché il gruppo comincia
-   subito sotto «SESSIONI APERTE» (docs/plans/80-gruppo-in-cima.md). */
+   subito sotto «APERTE» (docs/plans/80-gruppo-in-cima.md). */
 const { scrollPlan, canRelease, createGroupScroller, ROOM_VAR } = require('../renderer/group-scroll');
 const { installDocument, createElement, descendants, createStorage } = require('./fake-dom');
 const Groups = require('../renderer/session-groups');

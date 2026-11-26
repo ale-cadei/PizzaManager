@@ -148,6 +148,17 @@ button:focus-visible, input:focus-visible, select:focus-visible {
 .session-counter.is-working::before { background: var(--action); }
 .session-counter.is-done::before { background: var(--accent); }
 .session-counter.is-done { color: var(--text); border-color: color-mix(in srgb, var(--accent) 45%, var(--divider)); }
+/* Sono bottoni (docs/plans/100): un click filtra la sidebar. Il bottone non
+   eredita il carattere, quindi si rimette quello dell'etichetta. Acceso = pieno
+   del colore del suo pallino, così si vede che la lista è filtrata. */
+.session-counter {
+  font: inherit; text-transform: inherit; cursor: pointer;
+  transition: background .15s, border-color .15s, color .15s;
+}
+.session-counter:hover { border-color: var(--text-dim); color: var(--text); }
+.session-counter:focus-visible { outline: 2px solid var(--action); outline-offset: 1px; }
+.session-counter.is-working.is-active { background: var(--action-soft); border-color: var(--action); color: var(--text); }
+.session-counter.is-done.is-active { background: color-mix(in srgb, var(--accent) 18%, var(--bg)); border-color: var(--accent); }
 /* Selettore segmentato (pannello modifiche): il segmento attivo si accende
    di pomodoro tenue, stesso linguaggio delle tab. */
 .seg-btn {

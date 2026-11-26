@@ -86,15 +86,15 @@ ok('click su «da vedere» dopo «al lavoro»: i filtri si sommano, uno non speg
   } finally { m.restore(); }
 });
 
-ok('con due filtri, quello che va a zero si spegne e l altro resta', () => {
+ok('con due filtri, quello che va a zero resta acceso e le sue card restano', () => {
   const m = mount();
   try {
     m.sidebar.render(sessions(), 'a');
     fire(m.working, 'click');
     fire(m.done, 'click');
     m.sidebar.signal('b', { needsAttention: false });
-    assert.deepStrictEqual(m.cards(), ['a', 'd']);
-    assert.strictEqual(m.done.getAttribute('aria-pressed'), 'false');
+    assert.deepStrictEqual(m.cards(), ['a', 'b', 'd']);
+    assert.strictEqual(m.done.getAttribute('aria-pressed'), 'true');
     assert.strictEqual(m.working.getAttribute('aria-pressed'), 'true');
   } finally { m.restore(); }
 });
@@ -125,13 +125,43 @@ ok('col filtro i gruppi chiusi si mostrano aperti, senza toccare i collassi salv
   } finally { m.restore(); }
 });
 
-ok('col filtro una sessione che smette di lavorare esce dalla lista', () => {
+ok('col filtro una sessione che smette di lavorare resta in lista, senza ridisegnare', () => {
   const m = mount();
   try {
     m.sidebar.render(sessions(), 'a');
     fire(m.working, 'click');
+    const before = descendants(m.list).filter((n) => n.classes.has('session-item'));
     assert.strictEqual(m.sidebar.signal('a', { running: false }), true);
-    assert.deepStrictEqual(m.cards(), ['d']);
+    assert.deepStrictEqual(m.cards(), ['a', 'd']);
+    assert.deepStrictEqual(descendants(m.list).filter((n) => n.classes.has('session-item')), before);
+    assert.deepStrictEqual(m.shown(), ['1 al lavoro', '1 da vedere']);
+  } finally { m.restore(); }
+});
+
+ok('col filtro una sessione uscita resta anche ai render successivi', () => {
+  const m = mount();
+  try {
+    const all = sessions();
+    m.sidebar.render(all, 'a');
+    fire(m.working, 'click');
+    m.sidebar.render(all.map((t) => (t.id === 'a' ? { ...t, running: false } : t)), 'a');
+    assert.deepStrictEqual(m.cards(), ['a', 'd']);
+  } finally { m.restore(); }
+});
+
+ok('cambiando filtro le sessioni rimaste per inerzia se ne vanno', () => {
+  const m = mount();
+  try {
+    const all = sessions().map((t) => (t.id === 'a' ? { ...t, running: false } : t));
+    m.sidebar.render(sessions(), 'a');
+    fire(m.working, 'click');
+    m.sidebar.render(all, 'a');
+    assert.deepStrictEqual(m.cards(), ['a', 'd']);
+    fire(m.working, 'click');
+    fire(m.working, 'click');
+    assert.deepStrictEqual(m.cards(), ['d'], 'spegnere e riaccendere il filtro deve ripartire da capo');
+    fire(m.done, 'click');
+    assert.deepStrictEqual(m.cards(), ['b', 'd']);
   } finally { m.restore(); }
 });
 
@@ -147,14 +177,18 @@ ok('col filtro una sessione nascosta che si mette al lavoro chiede un nuovo rend
   } finally { m.restore(); }
 });
 
-ok('quando il contatore filtrato va a zero il filtro si toglie da solo', () => {
+ok('quando il contatore filtrato va a zero il filtro resta acceso e si può spegnere', () => {
   const m = mount();
   try {
     m.sidebar.render(sessions(), 'a');
     fire(m.done, 'click');
     m.sidebar.signal('b', { needsAttention: false });
+    assert.deepStrictEqual(m.cards(), ['b']);
+    assert.strictEqual(m.done.getAttribute('aria-pressed'), 'true');
+    assert.strictEqual(m.done.disabled, false, 'un filtro acceso a zero non si potrebbe più spegnere');
+    fire(m.done, 'click');
     assert.deepStrictEqual(m.cards(), ['a', 'b', 'c', 'd']);
-    assert.strictEqual(m.done.getAttribute('aria-pressed'), 'false');
+    assert.strictEqual(m.done.disabled, true);
   } finally { m.restore(); }
 });
 

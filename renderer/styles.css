@@ -127,22 +127,32 @@ button:focus-visible, input:focus-visible, select:focus-visible {
   font-family: var(--font-mono); font-size: 10px; font-weight: 500;
   letter-spacing: .14em; text-transform: uppercase; line-height: 1.5;
   color: var(--text-dim);
-  display: flex; align-items: center; flex-wrap: wrap; gap: 10px;
+  display: flex; align-items: center; gap: 10px;
   padding: 8px 20px 12px;
+  /* Riga unica (docs/plans/102): i contatori si stringono con «…», e solo se
+     non basta si mettono in colonna (la container query qui sotto) */
+  container-type: inline-size;
 }
 /* Il contatore è l'unico numero che conta a colpo d'occhio: crosta */
 #count { color: var(--accent); }
 /* Contatori: un pallino del colore del segnale e il numero. Spariti a zero,
    così la riga resta muta quando non succede niente. */
-.session-counters { margin-left: auto; display: flex; flex-wrap: wrap; gap: 6px; }
+.session-counters { margin-left: auto; display: flex; gap: 5px; min-width: 0; }
+/* inline-block e non flex: il troncamento con «…» vale solo su un blocco */
 .session-counter {
-  display: inline-flex; align-items: center; gap: 6px;
-  padding: 3px 8px; border-radius: 999px;
+  display: inline-block; min-width: 0; max-width: 100%;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  padding: 3px 7px; border-radius: 999px;
   background: var(--bg); border: 1px solid var(--divider);
-  color: var(--text-muted); letter-spacing: .08em; white-space: nowrap;
+  color: var(--text-muted); letter-spacing: .03em;
 }
 .session-counter::before {
-  content: ''; width: 6px; height: 6px; border-radius: 50%; flex: none;
+  content: ''; display: inline-block; vertical-align: 1px; margin-right: 5px;
+  width: 6px; height: 6px; border-radius: 50%;
+}
+/* Troppo stretta anche per i contatori troncati: in colonna, a destra */
+@container (max-width: 219px) {
+  .session-counters { flex-direction: column; align-items: stretch; }
 }
 .session-counter.is-working::before { background: var(--action); }
 .session-counter.is-done::before { background: var(--accent); }

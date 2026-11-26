@@ -157,8 +157,9 @@
       const on = active.includes(c.key);
       const n = counts[c.key];
       const button = buttons[i];
-      // Sempre in vista, anche a zero; a zero non si preme: filtrerebbe il vuoto
-      button.disabled = !n;
+      // Sempre in vista, anche a zero; a zero non si accende (filtrerebbe il
+      // vuoto), ma se è già acceso si deve poter spegnere
+      button.disabled = !n && !on;
       button.textContent = c.text(n || 0);
       button.setAttribute('aria-pressed', String(on));
       button.classList.toggle('is-active', on);
@@ -172,8 +173,13 @@
        d'uno si sommano. Non si salvano: riaprendo l'app la sidebar riparte
        completa. */
     let filters = [];
+    /* Le sessioni già mostrate dal filtro restano anche quando non lo
+       soddisfano più (una che finisce di lavorare non sparisce sotto il
+       mouse): escono solo quando l'utente cambia filtro (docs/plans/102). */
+    let kept = new Set();
     const paintCounters = createCounters(deps.counters, (key) => {
       filters = filters.includes(key) ? filters.filter((k) => k !== key) : [...filters, key];
+      kept = new Set();
       if (lastRender) render(...lastRender);
       else refreshCounters();
     });
@@ -181,15 +187,9 @@
        i contatori: signal() lo aggiorna senza passare dal render (che farebbe
        ripartire i lampeggi). */
     let shownStates = new Map();
-    /** Ridipinge i contatori; un filtro rimasto senza sessioni si spegne (e lo dice). */
-    const refreshCounters = () => {
-      const counts = sessionCounts([...shownStates.values()]);
-      const alive = filters.filter((k) => counts[k]);
-      const emptied = alive.length !== filters.length;
-      filters = alive;
-      paintCounters(counts, filters);
-      return emptied;
-    };
+    /** Ridipinge i contatori. Un filtro resta acceso anche a zero: le sessioni
+       che mostrava restano lì finché l'utente non lo cambia. */
+    const refreshCounters = () => paintCounters(sessionCounts([...shownStates.values()]), filters);
     const onReorder = typeof deps.onReorder === 'function' ? deps.onReorder : null;
     /* Creare una sessione è affare del renderer (dialog, tipo, account): la
        sidebar segnala solo in quale radice l'utente la vuole. */
@@ -634,17 +634,13 @@
           needsAttention: 'needsAttention' in flags ? !!flags.needsAttention : state.needsAttention,
         };
         shownStates.set(id, next);
-        const active = filters;
-        // Col filtro la card che non ci rientra più esce, e un filtro rimasto a
-        // zero si spegne: in entrambi i casi la lista va rifatta
-        if (refreshCounters() || filterSessions([next], active).length === 0) {
-          // L'ultimo render ha lo stato di prima: gli si passa quello nuovo
-          if (lastRender) {
-            const [sessions, activeId, worktrees] = lastRender;
-            render(sessions.map((t) => (t.id === id ? { ...t, ...next } : t)), activeId, worktrees);
-          }
-          return true;
+        // L'ultimo render deve sapere lo stato nuovo: un click sui filtri ridisegna da lì
+        if (lastRender) {
+          const [sessions, ...rest] = lastRender;
+          lastRender = [sessions.map((t) => (t.id === id ? { ...t, ...next } : t)), ...rest];
         }
+        // Una card già in vista resta anche se esce dal filtro: niente render
+        refreshCounters();
       }
       if ('needsAttention' in flags) {
         const permission = !!flags.needsAttention && !!flags.permission;
@@ -739,7 +735,10 @@
         return;
       }
       // I contatori e `(N)` contano tutte; si disegnano solo quelle del filtro
-      const visible = filterSessions(sessions, filters);
+      // Col filtro restano anche quelle già mostrate che non lo soddisfano più
+      const matching = new Set(filterSessions(sessions, filters).map((t) => t.id));
+      const visible = filters.length ? sessions.filter((t) => matching.has(t.id) || kept.has(t.id)) : sessions;
+      kept = new Set(filters.length ? visible.map((t) => t.id) : []);
       const groups = Groups.groupSessions(visible, {
         projectOrder,
         // Senza chi disegna le sotto-sezioni le sessioni dei worktree restano

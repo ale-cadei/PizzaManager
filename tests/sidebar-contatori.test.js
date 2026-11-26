@@ -110,3 +110,15 @@ ok('stile: il bordo colorato solo sul contatore premuto', () => {
   lit.forEach((r) => assert.ok(/\.is-active/.test(r.split('{')[0]), `bordo acceso fuori dal filtro: ${r.trim()}`));
   assert.ok(!rules.some((r) => /\[hidden\]/.test(r)), 'i contatori non si nascondono più');
 });
+
+ok('stile: testata su una riga, contatori troncati con «…», in colonna solo se stretta', () => {
+  const css = fs.readFileSync(path.join(__dirname, '..', 'renderer', 'styles.css'), 'utf8');
+  const section = css.match(/\n\.side-section \{[^}]*\}/);
+  assert.ok(section && !/flex-wrap:\s*wrap/.test(section[0]), 'la testata va a capo: i contatori scendono sotto «Aperte»');
+  assert.ok(/container-type:\s*inline-size/.test(section[0]), 'senza container la colonna non scatta');
+  const counter = css.match(/\n\.session-counter \{[^}]*display:\s*inline-block[^}]*\}/);
+  assert.ok(counter && /text-overflow:\s*ellipsis/.test(counter[0]) && /min-width:\s*0/.test(counter[0]),
+    'i contatori non si stringono con «…»');
+  assert.ok(/@container \(max-width: \d+px\) \{\s*\.session-counters \{ flex-direction: column/.test(css),
+    'manca la colonna per la sidebar stretta');
+});

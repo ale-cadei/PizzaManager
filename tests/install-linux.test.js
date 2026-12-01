@@ -6,12 +6,26 @@ const { installLinux, debPath, INSTALL_DIR } = require('../scripts/install-linux
 const ROOT = '/src/PizzaManager';
 const quiet = () => {};
 
-/* Un finto spawnSync: registra le chiamate e risponde per comando. */
-function fakeSpawn({ running = false, ci = 0, build = 0, apt = 0 } = {}) {
+/* Righe di comando come le vede `pgrep -f`. Il server tmux delle sessioni ha
+   nella sua il percorso della config dentro /opt/PizzaManager, e resta vivo
+   ad app chiusa: è proprio lì che sta la trappola. */
+const APP_PROCS = [
+  '/opt/PizzaManager/aisessionmanager',
+  '/opt/PizzaManager/aisessionmanager --type=zygote --no-zygote-sandbox',
+];
+const TMUX_SERVER = '/usr/bin/tmux -L aisession -f /opt/PizzaManager/resources/app.asar.unpacked/app/tmux.conf new-session -d -s ais-shell-x';
+
+/* Un finto spawnSync: registra le chiamate e risponde per comando. `pgrep -f`
+   applica davvero lo schema (regex estesa) alle righe di `processes`. */
+function fakeSpawn({ running = false, processes, ci = 0, build = 0, apt = 0 } = {}) {
+  const procs = processes || (running ? APP_PROCS : []);
   const calls = [];
   const spawn = (cmd, args = []) => {
     calls.push([cmd, ...args]);
-    if (cmd === 'pgrep') return { status: running ? 0 : 1 };
+    if (cmd === 'pgrep') {
+      const re = new RegExp(args[args.indexOf('-f') + 1]);
+      return { status: procs.some((p) => re.test(p)) ? 0 : 1 };
+    }
     if (cmd === 'npm') return { status: ci };
     if (cmd === 'npx') return { status: build };
     return { status: apt };
@@ -54,8 +68,20 @@ ok('install:linux: con PizzaManager aperta si ferma prima di costruire', () => {
   const { spawn, calls } = fakeSpawn({ running: true });
   const { code, errors } = run({ spawn });
   assert.strictEqual(code, 1);
-  assert.deepStrictEqual(calls, [['pgrep', '-f', `${INSTALL_DIR}/`]], 'niente build né apt');
+  assert.deepStrictEqual(calls.map((c) => c[0]), ['pgrep'], 'niente build né apt');
   assert.ok(/aperta/.test(errors.join()), errors.join());
+});
+
+ok('install:linux: il server tmux delle sessioni, vivo ad app chiusa, non conta come app aperta', () => {
+  const { spawn, calls } = fakeSpawn({ processes: [TMUX_SERVER] });
+  const { code, errors } = run({ spawn });
+  assert.strictEqual(code, 0, errors.join());
+  assert.ok(calls.some((c) => c[0] === 'npx'), 'costruisce');
+});
+
+ok('install:linux: app aperta insieme al server tmux, si ferma', () => {
+  const { spawn } = fakeSpawn({ processes: [TMUX_SERVER, ...APP_PROCS] });
+  assert.strictEqual(run({ spawn }).code, 1);
 });
 
 ok('install:linux: se npm ci fallisce rimanda a build-essential e non costruisce', () => {

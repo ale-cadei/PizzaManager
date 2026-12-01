@@ -18,7 +18,9 @@ lascia i pacchetti in `dist/` e l'installazione a mano.
   (dpkg no); `--reinstall` perché la versione cambia solo con le release e
   apt altrimenti direbbe «già installato».
 - Come gli altri due: si ferma se l'app installata è aperta
-  (`pgrep -f /opt/PizzaManager/`), riallinea i moduli con `npm ci`, e un
+  (`pgrep -f '^/opt/PizzaManager/'`: ancorato, perché il server tmux ha il
+  percorso della config nella riga e resta vivo ad app chiusa; senza `^` lo
+  script diceva sempre «è aperta»), riallinea i moduli con `npm ci`, e un
   `.deb` vecchio in `dist/` viene tolto prima della build, così una build
   fallita non installa quello precedente.
 - Se `npm ci` fallisce il messaggio rimanda a `build-essential`: è il caso

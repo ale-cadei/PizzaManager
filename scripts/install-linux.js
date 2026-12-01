@@ -26,9 +26,14 @@ function debPath(root, arch) {
 }
 
 /* Due istanze (questa e `npm start`, o la copia installata aperta) sarebbero
-   due client sullo stesso socket tmux e sulla stessa cartella dati. */
+   due client sullo stesso socket tmux e sulla stessa cartella dati.
+   Lo schema è ancorato all'inizio della riga: il server tmux delle sessioni
+   (`/usr/bin/tmux -L aisession -f /opt/PizzaManager/…/tmux.conf`) ha il
+   percorso nel mezzo e resta vivo apposta ad app chiusa, quindi senza `^`
+   l'app risulterebbe sempre aperta. I processi di Electron partono tutti da
+   /opt/PizzaManager/aisessionmanager, anche lanciata dal link in /usr/bin. */
 function isRunning(spawn) {
-  return spawn('pgrep', ['-f', `${INSTALL_DIR}/`]).status === 0;
+  return spawn('pgrep', ['-f', `^${INSTALL_DIR}/`]).status === 0;
 }
 
 function installLinux({

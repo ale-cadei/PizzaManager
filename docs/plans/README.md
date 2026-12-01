@@ -109,6 +109,7 @@ quel file ha tutto il contesto per eseguirlo, senza aver letto gli altri.
 | 102 | [`feat/contatori-riga-e-filtro-fermo`](102-contatori-riga-e-filtro-fermo.md) — contatori su una riga con «…» (in colonna solo se stretta); col filtro acceso le card non spariscono finché non lo cambi | 101 | ~1h | fatto, smoke da fare |
 | 103 | [`feat/contatori-sidebar-chiusa`](103-contatori-sidebar-chiusa.md) — a sidebar collassata i contatori restano: in colonna, pallino e numero | 102 | ~½h | fatto, smoke da fare |
 | 104 | [`fix/collasso-col-filtro`](104-collasso-col-filtro.md) — col filtro dei contatori i gruppi si chiudono e riaprono, senza toccare i collassi salvati | 103 | ~½h | fatto, smoke da fare |
+| 105 | [`feat/install-linux`](105-install-linux.md) — `npm run install:linux`: come `install:mac` e `install:win`, costruisce il `.deb` da sorgente e lo installa con apt | — | ~1h | fatto, test verdi; prima installazione vera da fare |
 
 **3 e 4 sono paralleli** fra loro (toccano parti diverse), ma entrambi dopo il 2.
 **7 non è in coda**: è una proposta di ergonomia, il suo caso d'uso è già

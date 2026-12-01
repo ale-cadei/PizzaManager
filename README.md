@@ -112,6 +112,7 @@ npm start
 ```bash
 npm run install:mac   # macOS: costruisce PizzaManager.app e la copia in /Applications
 npm run install:win   # Windows: costruisce il setup e installa in %LOCALAPPDATA%\Programs, con il collegamento nel menu Start
+npm run install:linux # Linux: costruisce il .deb e lo installa con apt in /opt/PizzaManager (chiede la password di sudo)
 npm run dist          # qualsiasi sistema: i pacchetti della piattaforma corrente in dist/
 ```
 

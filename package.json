@@ -18,7 +18,8 @@
     "dist:win": "node scripts/fetch-psmux.js && electron-builder --win -c.npmRebuild=false",
     "fetch:psmux": "node scripts/fetch-psmux.js",
     "install:mac": "sh scripts/install-mac.sh",
-    "install:win": "node scripts/install-win.js"
+    "install:win": "node scripts/install-win.js",
+    "install:linux": "node scripts/install-linux.js"
   },
   "dependencies": {
     "@vscode/codicons": "0.0.45",

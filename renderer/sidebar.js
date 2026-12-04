@@ -130,9 +130,25 @@
     return keeps.length ? list.filter((t) => keeps.some((keep) => keep(t))) : list;
   }
 
+  /**
+   * Le sessioni dei progetti in cui almeno una sessione passa i filtri: il
+   * filtro sceglie i progetti, non le singole card (docs/plans/105). Senza
+   * filtri (o solo sconosciuti) tutte.
+   * @param {object[]} sessions
+   * @param {Array<'working'|'done'>|null} filters
+   * @param {(session: object) => string} keyOf chiave del progetto (Groups.projectKeyOf)
+   */
+  function filterProjects(sessions, filters, keyOf) {
+    const list = Array.isArray(sessions) ? sessions : [];
+    const matching = filterSessions(list, filters);
+    if (matching === list) return list;
+    const keys = new Set(matching.map(keyOf));
+    return list.filter((t) => keys.has(keyOf(t)));
+  }
+
   const COUNTERS = [
-    { key: 'working', cls: 'is-working', text: (n) => `${n} al lavoro`, title: 'Sessioni che stanno lavorando. Clic: mostra queste (si somma a «da vedere»)' },
-    { key: 'done', cls: 'is-done', text: (n) => `${n} da vedere`, title: 'Sessioni che hanno finito (o chiedono un permesso) e non hai ancora guardato. Clic: mostra queste (si somma a «al lavoro»)' },
+    { key: 'working', cls: 'is-working', text: (n) => `${n} al lavoro`, title: 'Sessioni che stanno lavorando. Clic: mostra i progetti che ne hanno (si somma a «da vedere»)' },
+    { key: 'done', cls: 'is-done', text: (n) => `${n} da vedere`, title: 'Sessioni che hanno finito (o chiedono un permesso) e non hai ancora guardato. Clic: mostra i progetti che ne hanno (si somma a «al lavoro»)' },
   ];
 
   /**
@@ -176,10 +192,16 @@
        d'uno si sommano. Non si salvano: riaprendo l'app la sidebar riparte
        completa. */
     let filters = [];
-    /* Le sessioni già mostrate dal filtro restano anche quando non lo
-       soddisfano più (una che finisce di lavorare non sparisce sotto il
-       mouse): escono solo quando l'utente cambia filtro (docs/plans/102). */
+    /* I progetti già mostrati dal filtro restano anche quando non lo
+       soddisfano più (uno che finisce di lavorare non sparisce sotto il
+       mouse): escono solo quando l'utente cambia filtro (docs/plans/102, 105). */
     let kept = new Set();
+    /** Le sessioni dei progetti del filtro, più quelle dei progetti tenuti per inerzia. */
+    const filteredProjects = (sessions) => {
+      const keyOf = Groups.projectKeyOf;
+      const shown = new Set([...filterProjects(sessions, filters, keyOf).map(keyOf), ...kept]);
+      return sessions.filter((t) => shown.has(keyOf(t)));
+    };
     const paintCounters = createCounters(deps.counters, (key) => {
       filters = filters.includes(key) ? filters.filter((k) => k !== key) : [...filters, key];
       kept = new Set();
@@ -744,11 +766,10 @@
         list.innerHTML = '<p class="muted" style="font-size:12px">Nessuna sessione aperta.<br>Avviane una con ＋ Nuova sessione.</p>';
         return;
       }
-      // I contatori e `(N)` contano tutte; si disegnano solo quelle del filtro
-      // Col filtro restano anche quelle già mostrate che non lo soddisfano più
-      const matching = new Set(filterSessions(sessions, filters).map((t) => t.id));
-      const visible = filters.length ? sessions.filter((t) => matching.has(t.id) || kept.has(t.id)) : sessions;
-      kept = new Set(filters.length ? visible.map((t) => t.id) : []);
+      // I contatori e `(N)` contano tutte; si disegnano solo i progetti del filtro
+      // Col filtro restano anche quelli già mostrati che non lo soddisfano più
+      const visible = filters.length ? filteredProjects(sessions) : sessions;
+      kept = new Set(filters.length ? visible.map(Groups.projectKeyOf) : []);
       const groups = Groups.groupSessions(visible, {
         projectOrder,
         // Senza chi disegna le sotto-sezioni le sessioni dei worktree restano
@@ -840,5 +861,5 @@
     return { render, signal, expandGroupOf, groupKeyFor };
   }
 
-  return { createSidebar, sessionCounts, filterSessions, sheetCount, DOUBLE_CLICK_MS, EXPORTABLE_TYPES };
+  return { createSidebar, sessionCounts, filterSessions, filterProjects, sheetCount, DOUBLE_CLICK_MS, EXPORTABLE_TYPES };
 });

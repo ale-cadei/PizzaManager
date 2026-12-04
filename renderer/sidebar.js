@@ -132,7 +132,7 @@
 
   /**
    * Le sessioni dei progetti in cui almeno una sessione passa i filtri: il
-   * filtro sceglie i progetti, non le singole card (docs/plans/105). Senza
+   * filtro sceglie i progetti, non le singole card (docs/plans/106). Senza
    * filtri (o solo sconosciuti) tutte.
    * @param {object[]} sessions
    * @param {Array<'working'|'done'>|null} filters
@@ -194,7 +194,7 @@
     let filters = [];
     /* I progetti già mostrati dal filtro restano anche quando non lo
        soddisfano più (uno che finisce di lavorare non sparisce sotto il
-       mouse): escono solo quando l'utente cambia filtro (docs/plans/102, 105). */
+       mouse): escono solo quando l'utente cambia filtro (docs/plans/102, 106). */
     let kept = new Set();
     /** Le sessioni dei progetti del filtro, più quelle dei progetti tenuti per inerzia. */
     const filteredProjects = (sessions) => {

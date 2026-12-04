@@ -3,7 +3,7 @@
    rimostra tutte. I due si sommano (docs/plans/101): premuti entrambi, restano
    le sessioni al lavoro e quelle da vedere. Il filtro tiene i PROGETTI con
    almeno una sessione che lo passa, con tutte le loro sessioni
-   (docs/plans/105). */
+   (docs/plans/106). */
 const fs = require('node:fs');
 const path = require('node:path');
 const assert = require('node:assert');

@@ -1,4 +1,4 @@
-# 105 — Il filtro dei contatori sceglie i progetti (`feat/filtro-per-progetto`)
+# 106 — Il filtro dei contatori sceglie i progetti (`feat/filtro-per-progetto`)
 
 Col filtro «al lavoro» o «da vedere» (piani 100–104) restavano solo le card
 che lo passavano: il gruppo di un progetto si svuotava delle altre sessioni e

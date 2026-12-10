@@ -5,16 +5,15 @@
 
 const worktreeCache = window.AisessWorktreeCache.createWorktreeCache({
   list: (root) => window.aisess.worktreeList(root),
+  watch: (roots) => window.aisess.worktreeWatch(roots),
   onChange: () => renderSidebar(),
 });
 
-/** Le schede aperte dentro il worktree `path` */
+/* Le schede aperte dentro il worktree `path`. Si guarda solo il percorso, non
+   l'elenco in cache: dopo «Unisci» o «Butta» l'elenco può essersi già
+   aggiornato, e le sessioni da chiudere non si troverebbero più (docs/plans/107). */
 function sessionsInWorktree(path) {
-  const snapshot = worktreeCache.snapshot();
-  return [...tabs.values()].filter((t) => {
-    const w = Groups.worktreeOf(t, snapshot);
-    return Boolean(w) && w.path === path;
-  });
+  return [...tabs.values()].filter((t) => Boolean(Groups.worktreeOf(t, { [t.projectRoot]: [{ path }] })));
 }
 
 const worktreeActions = window.AisessWorktreeActions.createWorktreeActions({
@@ -41,7 +40,12 @@ const worktreeActions = window.AisessWorktreeActions.createWorktreeActions({
   },
 });
 
-/** Un worktree creato o tolto fuori dall'app (un terminale, un agente) si vede al rientro. */
+/**
+ * Un worktree creato o tolto fuori dall'app (un terminale, un agente) si vede
+ * subito: lo segnala il main (docs/plans/107). Il ritorno in primo piano resta
+ * per quello che all'osservatore sfugge.
+ */
 function watchWorktrees() {
+  window.aisess.onWorktreeChanged(({ root }) => { worktreeCache.refresh(root).catch(() => {}); });
   window.addEventListener('focus', () => { worktreeCache.refreshAll().catch(() => {}); });
 }

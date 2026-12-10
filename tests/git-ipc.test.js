@@ -1,5 +1,6 @@
 const fs = require('fs');
 const path = require('path');
+const { EventEmitter } = require('events');
 const assert = require('node:assert');
 const { test: ok } = require('node:test');
 
@@ -130,4 +131,46 @@ ok('ipc: scarta e annulla rifiutano payload vuoti, percorsi fuori e gettoni fint
   assert.strictEqual((await discard({}, { cwd: __dirname, path: 'non-esiste-piano-48.txt' })).ok, false);
   const token = { path: '../../etc/passwd', blob: 'a'.repeat(40), mode: 0o644, after: null };
   assert.strictEqual((await handlers.get('git-discard-undo')({}, { cwd: __dirname, token })).ok, false);
+});
+
+/* Una finestra finta: quanto serve a chi le manda eventi (docs/plans/107) */
+function fakeSender(id) {
+  const sender = Object.assign(new EventEmitter(), { id, sent: [], destroyed: false });
+  sender.isDestroyed = () => sender.destroyed;
+  sender.send = (channel, payload) => sender.sent.push([channel, payload]);
+  return sender;
+}
+
+ok('ipc: worktree-watch avvisa la finestra che lo ha chiesto, e smette quando si chiude o si ricarica', async () => {
+  const { handlers, ipcMain } = fakeIpc();
+  const made = [];
+  const createWatch = ({ onChange }) => {
+    const w = { onChange, sets: [], closed: false, set: (roots) => w.sets.push(roots), close: () => { w.closed = true; } };
+    made.push(w);
+    return w;
+  };
+  registerGitHandlers(ipcMain, { userDataDir: () => '/non/usata', createWatch });
+  const watch = handlers.get('worktree-watch');
+  const one = fakeSender(1);
+  const two = fakeSender(2);
+  assert.deepStrictEqual(await watch({ sender: one }, { roots: ['/p'] }), { ok: true });
+  await watch({ sender: one }, { roots: ['/p', '/q'] });
+  await watch({ sender: two }, { roots: ['/z'] });
+  assert.deepStrictEqual(made.map((w) => w.sets), [[['/p'], ['/p', '/q']], [['/z']]], 'un osservatore per finestra');
+
+  made[0].onChange('/q');
+  assert.deepStrictEqual(one.sent, [['worktree-changed', { root: '/q' }]]);
+  assert.deepStrictEqual(two.sent, []);
+
+  one.emit('did-start-loading');
+  assert.ok(made[0].closed, 'la pagina ricaricata lascia osservatori aperti');
+  assert.strictEqual(one.listenerCount('destroyed'), 0, 'un listener in più a ogni ricarica');
+  await watch({ sender: one }, { roots: ['/p'] });
+  assert.strictEqual(made.length, 3, 'dopo la ricarica si riparte');
+
+  two.destroyed = true;
+  two.emit('destroyed');
+  assert.ok(made[1].closed);
+  made[1].onChange('/z');
+  assert.deepStrictEqual(two.sent, [], 'scritto a una finestra chiusa');
 });

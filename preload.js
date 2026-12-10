@@ -105,6 +105,8 @@ contextBridge.exposeInMainWorld('aisess', {
   gitDiscard: (cwd, path) => ipcRenderer.invoke('git-discard', { cwd, path }),
   gitDiscardUndo: (cwd, token) => ipcRenderer.invoke('git-discard-undo', { cwd, token }),
   worktreeList: (root) => ipcRenderer.invoke('worktree-list', { root }),
+  worktreeWatch: (roots) => ipcRenderer.invoke('worktree-watch', { roots }),
+  onWorktreeChanged: (cb) => ipcRenderer.on('worktree-changed', (_e, v) => cb(v)),
   worktreeStart: (root) => ipcRenderer.invoke('worktree-start', { root }),
   worktreeCreate: (root, branch, base) => ipcRenderer.invoke('worktree-create', { root, branch, base }),
   worktreeMerge: (root, path) => ipcRenderer.invoke('worktree-merge', { root, path }),

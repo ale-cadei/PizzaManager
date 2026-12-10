@@ -86,3 +86,44 @@ ok('cache: lo snapshot è un oggetto nuovo a ogni cambio, non si muta quello dat
   assert.deepStrictEqual(before, {}, 'mutato lo snapshot già consegnato');
   assert.notStrictEqual(cache.snapshot(), before);
 });
+
+/* Osservare i progetti in sidebar (docs/plans/107) */
+function watched({ watch } = {}) {
+  const sent = [];
+  const warnings = [];
+  const cache = createWorktreeCache({
+    list: async () => ({ ok: true, worktrees: [] }),
+    onChange: () => {},
+    watch: watch || (async (roots) => { sent.push(roots); return { ok: true }; }),
+    warn: (...args) => warnings.push(args.join(' ')),
+  });
+  return { cache, sent, warnings };
+}
+
+ok('cache: i progetti da osservare si mandano solo quando cambiano', async () => {
+  const { cache, sent } = watched();
+  await cache.sync([]);
+  assert.deepStrictEqual(sent, [], 'niente da osservare, niente da dire');
+  await cache.sync(['/p', '/q', '/p', null, '']);
+  await cache.sync(['/q', '/p']); // schede riordinate: gli stessi progetti
+  assert.deepStrictEqual(sent, [['/p', '/q']]);
+  await cache.sync(['/q']);
+  await cache.sync([]);
+  assert.deepStrictEqual(sent, [['/p', '/q'], ['/q'], []], 'un progetto chiuso resta osservato');
+});
+
+ok('cache: refreshAll rimanda i progetti, per riarmare gli osservatori caduti', async () => {
+  const { cache, sent } = watched();
+  await cache.sync(['/p']);
+  await cache.refreshAll();
+  assert.deepStrictEqual(sent, [['/p'], ['/p']]);
+});
+
+ok('cache: se osservare non riesce si annota, e l elenco arriva lo stesso', async () => {
+  for (const watch of [async () => { throw new Error('ipc giù'); }, async () => ({ ok: false, error: 'ipc giù' })]) {
+    const { cache, warnings } = watched({ watch });
+    await cache.sync(['/p']);
+    assert.deepStrictEqual(cache.snapshot(), { '/p': [] });
+    assert.match(warnings.join('\n'), /ipc giù/);
+  }
+});

@@ -12,6 +12,7 @@ const { pushBranch } = require('../lib/git-push');
 const { readHead } = require('../lib/git-head');
 const { discardFile, undoDiscard } = require('../lib/git-discard');
 const { readConflicts, resolveFile, continueOp, abortOp } = require('../lib/git-conflicts');
+const { createWindowWorktreeWatch } = require('./worktree-watch');
 
 /**
  * Canali IPC della sessione di tipo git (docs/plans/25), dei worktree
@@ -19,15 +20,16 @@ const { readConflicts, resolveFile, continueOp, abortOp } = require('../lib/git-
  * sta in lib/; qui solo il collegamento, per non far crescere main.js.
  *
  * @param {Electron.IpcMain} ipcMain
- * @param {{userDataDir: () => string}} opts cartella dei dati, chiesta solo
- *   alla prima richiesta (come gli altri store di main.js)
+ * @param {{userDataDir: () => string, createWatch?: Function}} opts cartella dei
+ *   dati, chiesta solo alla prima richiesta (come gli altri store di main.js);
+ *   `createWatch` sostituisce l'osservatore dei worktree nei test
  */
-function registerGitHandlers(ipcMain, { userDataDir } = {}) {
+function registerGitHandlers(ipcMain, { userDataDir, createWatch } = {}) {
   let store = null;
   const sessions = () => (store = store || createGitSessionsStore({ dir: userDataDir() }));
   const guard = (fn) => async (event, payload = {}) => {
     try {
-      return await fn(payload || {});
+      return await fn(payload || {}, event);
     } catch (e) {
       console.error('[git]', e);
       return { ok: false, error: 'git: ' + String((e && e.message) || e) };
@@ -53,6 +55,10 @@ function registerGitHandlers(ipcMain, { userDataDir } = {}) {
   ipcMain.handle('worktree-create', guard(({ root, branch, base }) => createWorktree({ root, branch, base })));
   ipcMain.handle('worktree-merge', guard(({ root, path }) => mergeWorktree({ root, path })));
   ipcMain.handle('worktree-remove', guard(({ root, path, branch, force }) => removeWorktree({ root, path, branch, force: force === true })));
+  // I progetti in sidebar da osservare, tutti insieme (docs/plans/107): la
+  // finestra riceve `worktree-changed` quando un worktree nasce o sparisce
+  const watchWorktrees = createWindowWorktreeWatch({ createWatch });
+  ipcMain.handle('worktree-watch', guard(({ roots }, event) => watchWorktrees(event.sender, roots)));
   // Pannello delle modifiche (docs/plans/32): base, fotografia e percorso li
   // ricontrolla lib/git-changes.js, il renderer non può far leggere un file
   // qualsiasi né passare opzioni a git.

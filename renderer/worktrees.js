@@ -8,13 +8,11 @@ const worktreeCache = window.AisessWorktreeCache.createWorktreeCache({
   onChange: () => renderSidebar(),
 });
 
-/** Le schede aperte dentro il worktree `path` */
+/* Le schede aperte dentro il worktree `path`. Si guarda solo il percorso, non
+   l'elenco in cache: dopo «Unisci» o «Butta» l'elenco può essersi già
+   aggiornato, e le sessioni da chiudere non si troverebbero più (docs/plans/107). */
 function sessionsInWorktree(path) {
-  const snapshot = worktreeCache.snapshot();
-  return [...tabs.values()].filter((t) => {
-    const w = Groups.worktreeOf(t, snapshot);
-    return Boolean(w) && w.path === path;
-  });
+  return [...tabs.values()].filter((t) => Boolean(Groups.worktreeOf(t, { [t.projectRoot]: [{ path }] })));
 }
 
 const worktreeActions = window.AisessWorktreeActions.createWorktreeActions({

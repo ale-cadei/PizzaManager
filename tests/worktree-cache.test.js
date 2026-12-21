@@ -127,3 +127,31 @@ ok('cache: se osservare non riesce si annota, e l elenco arriva lo stesso', asyn
     assert.match(warnings.join('\n'), /ipc giù/);
   }
 });
+
+/* Una scheda nasce con la sua cartella come progetto, finché non si sa quello
+   vero: quelle radici provvisorie non devono restare (docs/plans/109) */
+ok('cache: un progetto uscito dalla sidebar si dimentica, e non si rilegge più', async () => {
+  const { cache, asked } = setup({ '/p': { ok: true, worktrees: [FEAT] }, '/p.worktrees/x': { ok: true, worktrees: [FEAT] } });
+  await cache.sync(['/p.worktrees/x']);
+  await cache.sync(['/p']);
+  assert.deepStrictEqual(Object.keys(cache.snapshot()), ['/p']);
+  asked.length = 0;
+  await cache.refreshAll();
+  assert.deepStrictEqual(asked, ['/p']);
+  await cache.sync(['/p', '/p.worktrees/x']);
+  assert.deepStrictEqual(asked, ['/p', '/p.worktrees/x'], 'tornato in sidebar, si richiede');
+});
+
+ok('cache: la risposta di un progetto già uscito non lo riporta, nemmeno se nel frattempo è tornato', async () => {
+  const pending = [];
+  const cache = createWorktreeCache({ list: () => new Promise((r) => pending.push(r)), onChange: () => {}, warn: () => {} });
+  const first = cache.sync(['/p']);
+  await cache.sync([]);
+  const second = cache.sync(['/p']);
+  pending[0]({ ok: true, worktrees: [FEAT] });
+  await first;
+  assert.deepStrictEqual(cache.snapshot(), {}, 'ha vinto la risposta di prima');
+  pending[1]({ ok: true, worktrees: [] });
+  await second;
+  assert.deepStrictEqual(cache.snapshot(), { '/p': [] });
+});

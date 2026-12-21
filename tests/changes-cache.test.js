@@ -5,7 +5,7 @@ const { test: ok } = require('node:test');
    polling. Si leggono la prima volta che un worktree compare, quando una sua
    sessione finisce, al ritorno della finestra, e si prendono dalla lettura
    del pannello quando la sessione in primo piano sta in un worktree. */
-const { createChangesCache } = require('../renderer/changes-cache');
+const { createChangesCache, READ_LIMIT } = require('../renderer/changes-cache');
 
 const okResult = (files, added, removed) => ({ ok: true, totals: { files, added, removed }, files: [] });
 
@@ -99,4 +99,70 @@ ok('contatori worktree: una refresh lenta non sovrascrive la lettura del pannell
   release();
   await pending;
   assert.deepStrictEqual(cache.get(W1.path), { files: 7, added: 7, removed: 7 });
+});
+
+/* Ogni lettura sono cinque o sei processi git, e lanciarne uno ferma per
+   qualche ms il main, che inoltra i tasti dei terminali (docs/plans/109) */
+ok('contatori worktree: lo stesso worktree in più progetti si legge una volta sola', async () => {
+  const { cache, reads } = setup();
+  await cache.refreshAll([W1, W2, { ...W1 }, W2]);
+  assert.deepStrictEqual(reads.map(([p]) => p), [W1.path, W2.path]);
+});
+
+function gated() {
+  let running = 0;
+  let most = 0;
+  const reads = [];
+  const release = [];
+  const cache = createChangesCache({
+    read: (path) => new Promise((resolve) => {
+      running += 1;
+      most = Math.max(most, running);
+      reads.push(path);
+      release.push(() => { running -= 1; resolve(okResult(1, 1, 0)); });
+    }),
+    onChange: () => {}, warn: () => {},
+  });
+  const drain = async (all) => {
+    let finished = false;
+    all.then(() => { finished = true; });
+    while (!finished) { release.splice(0).forEach((go) => go()); await new Promise(setImmediate); }
+  };
+  return { cache, reads, drain, most: () => most };
+}
+
+const MANY = Array.from({ length: 20 }, (_, i) => ({ path: `/p.worktrees/${i}`, base: null }));
+
+ok('contatori worktree: se ne leggono pochi alla volta, e alla fine tutti', async () => {
+  const { cache, reads, drain, most } = gated();
+  await drain(cache.refreshAll(MANY));
+  assert.strictEqual(reads.length, MANY.length);
+  assert.ok(most() <= READ_LIMIT, `${most()} letture insieme`);
+  assert.ok(cache.get('/p.worktrees/19'));
+});
+
+ok('contatori worktree: due ritorni in primo piano di fila non raddoppiano la coda', async () => {
+  const { cache, reads, drain } = gated();
+  const both = Promise.all([cache.refreshAll(MANY), cache.refreshAll(MANY), cache.ensure(MANY)]);
+  await drain(both);
+  assert.strictEqual(reads.length, MANY.length + READ_LIMIT, 'si rileggono solo quelli già partiti');
+});
+
+ok('contatori worktree: una lettura fallita non ferma la coda', async () => {
+  const { cache, reads } = setup({ [W1.path]: new Error('ipc giù') });
+  await cache.refreshAll([W1, ...MANY]);
+  assert.strictEqual(reads.length, MANY.length + 1);
+});
+
+ok('contatori worktree: un ridisegno che esplode si annota e non blocca le letture dopo', async () => {
+  const reads = [];
+  const warnings = [];
+  const cache = createChangesCache({
+    read: async (path) => { reads.push(path); return okResult(1, 1, 0); },
+    onChange: () => { throw new Error('sidebar rotta'); },
+    warn: (...args) => warnings.push(args.join(' ')),
+  });
+  await cache.refreshAll(MANY);
+  assert.strictEqual(reads.length, MANY.length);
+  assert.match(warnings[0], /sidebar rotta/);
 });

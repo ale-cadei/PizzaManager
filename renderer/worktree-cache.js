@@ -29,6 +29,9 @@
     /* L'ultima richiesta per radice: una risposta più vecchia che arriva dopo
        non deve sovrascrivere quella nuova */
     const latest = new Map();
+    /* Unico per tutte: una radice dimenticata e tornata non deve accettare la
+       risposta di prima */
+    let requests = 0;
     /** I progetti in sidebar adesso, quelli che il main osserva */
     let watchedRoots = [];
 
@@ -47,7 +50,8 @@
     }
 
     async function fetchRoot(root) {
-      const token = (latest.get(root) || 0) + 1;
+      requests += 1;
+      const token = requests;
       latest.set(root, token);
       let next = [];
       try {
@@ -65,11 +69,21 @@
       if (known || next.length) onChange();
     }
 
-    /** Osserva le radici date e chiede quelle mai chieste (non le già note o in corso). */
+    /* Una scheda appena nata ha come progetto la sua cartella, finché non si sa
+       quello vero (tabs.js): se quelle radici restassero, ogni worktree aperto
+       riporterebbe l'elenco di tutti gli altri (docs/plans/109). */
+    function forgetGone(current) {
+      for (const root of [...latest.keys()]) if (!current.includes(root)) latest.delete(root);
+      const kept = Object.entries(byRoot).filter(([root]) => current.includes(root));
+      if (kept.length !== Object.keys(byRoot).length) byRoot = Object.fromEntries(kept);
+    }
+
+    /** Osserva le radici date, dimentica le altre e chiede quelle mai chieste (non le già note o in corso). */
     function sync(roots) {
       const current = [...new Set((Array.isArray(roots) ? roots : []).filter((r) => typeof r === 'string' && r))];
       const moved = !sameRoots(current, watchedRoots);
       watchedRoots = current;
+      forgetGone(current);
       const fresh = current.filter((r) => !latest.has(r));
       return Promise.all([...(moved ? [sendWatch()] : []), ...fresh.map(fetchRoot)]);
     }

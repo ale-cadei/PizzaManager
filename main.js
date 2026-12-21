@@ -20,7 +20,7 @@ const { listCodexSessions } = require('./lib/codex-sessions');
 const { listAntigravitySessions } = require('./lib/antigravity-sessions');
 const { listCopilotSessions } = require('./lib/copilot-sessions');
 const { createSearchWorker } = require('./lib/search-worker');
-const { collectUsage } = require('./lib/usage');
+const { createUsageWorker } = require('./lib/usage/usage-worker');
 const { computeRecentDirs } = require('./lib/recent-dirs');
 const { findProjectRoot } = require('./lib/project-root');
 const { listExtensions } = require('./lib/extensions');
@@ -64,6 +64,8 @@ const scrollbackStore = lazy(() => createScrollbackStore({ dir: app.getPath('use
 const signalStore = lazy(() => createAgentSignalStore({ dir: app.getPath('userData') }));
 // Ricerca nei messaggi delle conversazioni: in un thread, il main resta libero
 const conversationSearch = lazy(() => createSearchWorker());
+// Anche i consumi: il primo giro legge centinaia di MB (piano 108)
+const usageWorker = lazy(() => createUsageWorker({ dir: app.getPath('userData') }));
 
 // tmux (su Windows il psmux del pacchetto, piani 06 e 52) tiene vive le sessioni ad app chiusa; senza, muoiono con la finestra.
 const tmux = detectTmux({ confPath: path.join(__dirname, 'app', 'tmux.conf'), psmuxConfPath: path.join(__dirname, 'app', 'psmux.conf'),
@@ -221,14 +223,7 @@ registerExportHandlers(ipcMain, { getWindow: () => mainWindow });
 
 // ---------- Uso di token: sessione, finestra 5h, settimana (barra in basso) ----------
 // `tab` porta solo id: la config dir dell'account la ricava lib/usage dai profili
-ipcMain.handle('usage-snapshot', async (event, { active, tab } = {}) => {
-  try {
-    return { ok: true, usage: await collectUsage({ active, tab, profiles: { load: () => profiles().load() }, limitsDir: app.getPath('userData') }) };
-  } catch (e) {
-    console.error('usage-snapshot fallito:', e);
-    return { ...fail('', e), usage: null };
-  }
-});
+ipcMain.handle('usage-snapshot', async (event, { active, tab } = {}) => usageWorker().collect({ active, tab, loginPath: getLoginPathSync() }));
 
 // ---------- Appunti (per term-clipboard.js nel renderer) ----------
 registerClipboardHandlers(ipcMain);

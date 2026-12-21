@@ -297,6 +297,12 @@ ok('ricerca: handler, preload e worker collegati; il main non cerca da sé', () 
   assert.ok(read('preload.js').includes("searchConversations: (query, scope, allSnippets = false) => ipcRenderer.invoke('search-conversations'"), 'manca searchConversations nel preload');
 });
 
+ok('consumi: li legge il thread, il main non apre le conversazioni da sé', () => {
+  const main = read('main.js');
+  assert.ok(main.includes("require('./lib/usage/usage-worker')"), 'i consumi devono passare dal worker');
+  assert.ok(!main.includes("require('./lib/usage')"), 'collectUsage nel main ferma i terminali per secondi all avvio');
+});
+
 ok('ricerca: la linguetta Cerca sta in testa al Resume e usa la ricerca del main', () => {
   const html = read('renderer', 'index.html');
   const tabs = [...html.matchAll(/data-tab="(\w+)"/g)].map((m) => m[1]);

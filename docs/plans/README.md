@@ -112,6 +112,7 @@ quel file ha tutto il contesto per eseguirlo, senza aver letto gli altri.
 | 105 | [`feat/install-linux`](105-install-linux.md) — `npm run install:linux`: come `install:mac` e `install:win`, costruisce il `.deb` da sorgente e lo installa con apt | — | ~1h | fatto, test verdi; prima installazione vera da fare |
 | 106 | [`feat/filtro-per-progetto`](106-filtro-per-progetto.md) — i filtri «al lavoro» e «da vedere» tengono i progetti con quelle sessioni, con tutte le loro sessioni | 104 | ~½h | fatto, smoke da fare |
 | 107 | [`feat/aggiornamento-progetti`](107-worktree-subito.md) — i worktree creati o tolti fuori dall'app (da Claude, da un terminale) compaiono subito: si osserva `.git/worktrees` | 36 | ~2h | fatto, smoke ok su macOS |
+| 108 | [`fix/consumi-in-thread`](108-consumi-in-thread.md) — la barra dei consumi legge le conversazioni in un thread: all'avvio i terminali non si fermano più | 14, 22 | ~1h | fatto, smoke da fare |
 
 **3 e 4 sono paralleli** fra loro (toccano parti diverse), ma entrambi dopo il 2.
 **7 non è in coda**: è una proposta di ergonomia, il suo caso d'uso è già

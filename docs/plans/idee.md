@@ -186,14 +186,53 @@ non torna (un server che girava va rilanciato), torna quello che c'era scritto.
 
 ## Fuori dalla scrivania
 
-### Vista web in sola lettura
-PizzaManager apre un piccolo server web sulla rete di casa/ufficio; dal
-telefono si apre l'indirizzo e si vede la lista delle sessioni (chi lavora, chi
-ha finito, chi aspetta) e l'ultimo pezzo di output. Sola lettura: non si scrive
-nei terminali. Serve un token nell'URL/QR code per non esporre i terminali a
-chiunque sia sulla stessa Wi-Fi.
+### PizzaManager sul telefono
+Un'app vera che mostra quello che si vede qui: stesse sessioni, stessi
+progetti, stesso terminale dal vivo. Sostituisce la «vista web in sola
+lettura»: la pagina web è stata scartata dall'utente il 2026-12-23.
 
-- [ ] studio — sicurezza (token, solo LAN) prima di tutto
+**Cosa c'è dentro**
+- schermata principale = la sidebar: progetti, worktree, icone degli agenti,
+  contatori «al lavoro» e «da vedere»;
+- un tocco apre il terminale della sessione, lo stesso del PC: tmux accetta più
+  client sulla stessa sessione, il telefono è uno in più;
+- barra di tasti sopra la tastiera: Esc, Tab, frecce, Ctrl-C, Invio;
+- più avanti il diff delle modifiche. Fuori: editor, notebook, mappa git.
+
+**Orientamento** (da confermare nello studio)
+- Un solo codice con Expo/React Native: Giacomo ha iPhone, Ale Android.
+  iPhone via TestFlight (una build scade dopo 90 giorni), Android con un APK.
+- Il PC fa da server, spento finché non lo si accende. Abbinamento con QR,
+  connessione cifrata, Tailscale per l'uso fuori casa: niente porte aperte.
+  Chi può scrivere da lì esegue comandi sul PC: la sicurezza viene prima.
+- Notifiche ad app chiusa: su iPhone servono le push di Apple. Le può mandare il
+  PC, ma con una chiave privata che non può stare nell'app pubblica: va bene
+  per noi due, per tutti servirebbe un piccolo server. Su Android può bastare
+  una connessione in background, con notifica fissa. Nel testo mai il
+  contenuto della chat.
+
+**Ordine**
+0. Prova: una schermata sola col terminale di una sessione di prova, sull'iPhone.
+   Claude si legge? La tastiera dà fastidio? Se va male, la conversazione
+   si mostra come chat e il terminale diventa la seconda vista.
+1. Ponte sul PC: abbinamento, connessione, elenco delle sessioni.
+2. App solo da guardare: sidebar e terminale.
+3. Scrivere: tastiera, barra dei tasti, risposta ai permessi.
+4. Notifiche.
+5. Diff.
+
+**Domande aperte**
+- Larghezza: una sessione tmux ha una misura sola. Stretta per il telefono, si
+  stringe anche sul PC finché il telefono è collegato (`window-size latest`).
+- Windows: psmux accetta due client sulla stessa sessione?
+- Senza tmux il terminale non ha un secondo client: cosa si mostra?
+- Repo: cartella dentro questo o repo a parte?
+
+Da guardare: l'app di [Axiboard](https://github.com/Axiumine/axiboard)
+(`companion/`), che fa la stessa cosa con Expo e xterm.js in una WebView. Solo
+idee: è GPL-3, noi siamo MIT, il codice non si copia.
+
+- [ ] studio — prova del terminale sull'iPhone
 - [ ] piano
 - [ ] fatto
 - [ ] provato
@@ -219,6 +258,28 @@ se l'app è aperta. Nel piano [24-windows-prova-vera.md](24-windows-prova-vera.m
 - [x] piano
 - [ ] fatto (branch `fix/windows`)
 - [x] provato su Windows 11
+
+### Provare herdr-core al posto di psmux (Windows)
+[herdr-core](https://github.com/herdrdev/herdr-core) (`hc`, Rust, Apache-2.0)
+tiene vivi i terminali come tmux, ma è nativo su Windows x64 e si può mettere
+nel pacchetto. Potrebbe togliere i difetti di psmux (barra a scatti, ultima
+riga vuota, `^B` in PowerShell) e rendere inutile il fork qui sotto.
+Da provare **sul fisso Windows**, fuori dall'app, prima di decidere:
+- colori, Unicode, mouse e scroll con Claude, Codex e PowerShell;
+- chiudere e riaprire il client: la sessione è ancora lì, col testo di prima;
+- riavvio del PC (`hc run --keep`, `restore_screen = true`);
+- `hc update` con sessioni aperte: restano vive?
+- antivirus e SmartScreen sull'eseguibile;
+- API: bastano per metadati, scroll e cattura che oggi chiediamo a psmux?
+
+Da tenere a mente: è nato a ottobre 2026, e chi raggiunge il suo socket
+controlla tutti i terminali. Se regge sostituisce prima psmux; Mac e Linux
+restano su tmux e se ne riparla dopo qualche mese.
+
+- [ ] studio — prova su Windows
+- [ ] piano
+- [ ] fatto
+- [ ] provato
 
 ### Fork di psmux: barra di scorrimento fluida su Windows
 Piano: [51-fork-psmux.md](51-fork-psmux.md). Con psmux originale (piano 52)

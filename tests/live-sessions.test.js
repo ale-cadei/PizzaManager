@@ -79,3 +79,17 @@ ok('piano di ripristino: porta con se il vecchio nome tmux, anche per una shell'
   assert.strictEqual(restorePlan({ name: 'ais-shell-1', type: 'shell', cwd: '/p' }).previousSession, 'ais-shell-1');
   assert.strictEqual(restorePlan({ name: '' }).previousSession, null);
 });
+
+ok('una figlia ripristinata resta una figlia: chi l ha aperta e il compito non si perdono', () => {
+  const p = restorePlan({ name: 'ais-claude-1', type: 'claude', cwd: '/p', parent: 'ais-m', parentLabel: 'Madre', task: 'x' });
+  assert.deepStrictEqual([p.parent, p.parentLabel, p.task], ['ais-m', 'Madre', 'x']);
+});
+
+ok('lo specchio contiene i compiti: lo legge solo l utente, e senza l hash del token', { skip: process.platform === 'win32' }, () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ais-live-'));
+  const s = createLiveSessionsStore({ dir });
+  fs.writeFileSync(s.file, '[]', { mode: 0o644 });
+  s.write([{ name: 'ais-a', task: 'x', mcpHash: 'abc' }]);
+  assert.strictEqual(fs.statSync(s.file).mode & 0o777, 0o600);
+  assert.ok(!fs.readFileSync(s.file, 'utf8').includes('abc'));
+});

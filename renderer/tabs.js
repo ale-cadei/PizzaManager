@@ -42,8 +42,13 @@ async function resolveProjectRoot(cwd) {
 
 /* reveal: false per le schede che tornano al riavvio dell'app. Non le ha
    scelte l'utente adesso: espanderne il gruppo cancellerebbe i collassi
-   che aveva lasciato (setActive). */
-async function createTab(type, { name, sessionName = null, cwd, resumeId, claudeAccountId, commandProfileId, attachSession = null, commandProfileLabel = null, previousSession = null, startedAt = Date.now(), iconKey = 'shell', iconMode = 'auto', turnTree = null, turnAt = null, reveal = true, env = 'local' } = {}) {
+   che aveva lasciato (setActive).
+   activate: false per una scheda aperta da un agente (piano 110): nasce senza
+   rubare il primo piano. parent, parentLabel e task dicono da chi è nata;
+   childRequest è il numero con cui il main ritrova il suo compito;
+   conversationId la conversazione che sta per nascere (non una da riprendere):
+   senza, il titolo automatico le darebbe quella della madre. */
+async function createTab(type, { name, sessionName = null, cwd, resumeId, claudeAccountId, commandProfileId, attachSession = null, commandProfileLabel = null, previousSession = null, startedAt = Date.now(), iconKey = 'shell', iconMode = 'auto', turnTree = null, turnAt = null, reveal = true, env = 'local', activate = true, parent = null, parentLabel = null, task = null, childRequest = null, conversationId = null } = {}) {
   // La sessione git non ha pty: è un pannello (renderer/git-tab.js)
   if (type === 'git') return createGitTab({ name, cwd, startedAt, reveal });
   // La sessione editor non ha pty: è un pannello (renderer/editor-tab.js)
@@ -52,6 +57,8 @@ async function createTab(type, { name, sessionName = null, cwd, resumeId, claude
   // stato risolto quando e' nata, quindi niente scelta del profilo.
   const picked = attachSession
     ? { ok: true, id: commandProfileId || null, label: commandProfileLabel || null }
+    // Il comando di una figlia l'ha già deciso il main: niente domanda
+    : childRequest ? { ok: true, id: commandProfileId, label: window.AisessCommands ? window.AisessCommands.labelFor(type, commandProfileId) : null }
     : await resolveCommandProfile(type, { commandProfileId, cwd, resumeId });
   if (!picked.ok) return; // scelta annullata: nessuna scheda creata
   const id = 'tab-' + Date.now() + '-' + Math.floor(Math.random() * 1e6);
@@ -75,11 +82,12 @@ async function createTab(type, { name, sessionName = null, cwd, resumeId, claude
   // dimensione piena (altrimenti la prima scheda nasce 20x10).
   // Sessione su un server SSH o WSL (piano 93): niente che legga il disco locale
   const remote = Groups.isRemoteSession({ env });
-  const tab = { id, type, name: label, cwd, projectRoot: cwd || null, resumeId, env: remote ? env : 'local', startedAt, autoNamed: !name, nameChosen: Boolean(cliName),
+  const tab = { id, type, name: label, cwd, projectRoot: cwd || null, resumeId: resumeId || conversationId, env: remote ? env : 'local', startedAt, autoNamed: !name, nameChosen: Boolean(cliName),
     session: attachSession, reattached: Boolean(attachSession),
     // Nome tmux della sessione prima di un riavvio della macchina: la sola
     // identità stabile di una shell ricreata, per ritrovarne il posto.
     previousSession,
+    parent, parentLabel, task, childRequest,
     promptCapture: PromptCapture.createPromptCapture(), namedFromPrompt: false,
     iconKey: ShellIcons.normalize(iconKey), iconMode: iconMode === 'manual' ? 'manual' : 'auto',
     iconCapture: ShellIcons.createCommandCapture(),
@@ -94,7 +102,7 @@ async function createTab(type, { name, sessionName = null, cwd, resumeId, claude
   // ripresa) è l'avvio, non un lavoro finito: al ripristino le accendeva tutte.
   if (type !== 'shell') attention.born(id, { untilTyped: !attachSession });
   updateEmpty();
-  setActive(id, { reveal });
+  if (activate) setActive(id, { reveal });
 
   // scrollback: senza tmux la history con cui scorre la rotella è QUESTA.
   // Le 1000 righe di default coprivano poco: allineate all'ordine di
@@ -155,19 +163,28 @@ async function createTab(type, { name, sessionName = null, cwd, resumeId, claude
   // Codex manda OSC 9 a fine turno e quando chiede un'approvazione (piano 46)
   if (type === 'codex') {
     try {
-      term.parser.registerOscHandler(9, (text) => { applyAgentSignal(tab, AgentState.codexOscState(text)); return true; });
+      term.parser.registerOscHandler(9, (text) => {
+        const state = AgentState.codexOscState(text);
+        applyAgentSignal(tab, state);
+        // Il main non vede l'OSC 9: serve a chi aspetta questa sessione (piano 110)
+        window.aisess.agentOscSignal(id, state);
+        return true;
+      });
     } catch (e) { console.warn('OSC 9 di Codex non intercettato, resta l euristica', e); }
   }
 
   // Dimensioni iniziali misurate sul contenitore reale già visibile
   let cols = 80, rows = 24;
-  try {
+  // Una scheda nascosta non si misura: vale il terminale in primo piano
+  const front = activate ? null : (tabs.get(activeId) || {}).term;
+  if (front) { cols = front.cols; rows = front.rows; term.resize(cols, rows); }
+  else if (activate) try {
     const dims = fit.proposeDimensions();
     if (dims && dims.cols > 0 && dims.rows > 0) { cols = dims.cols; rows = dims.rows; }
   } catch {}
   const res = attachSession
     ? await window.aisess.attach({ id, session: attachSession, type, cols, rows })
-    : await window.aisess.spawn({ id, type, cwd, resumeId, claudeAccountId, commandProfileId: picked.id, label, sessionName: cliName, cols, rows, previousSession, env: tab.env });
+    : await window.aisess.spawn({ id, type, cwd, resumeId, claudeAccountId, commandProfileId: picked.id, label, sessionName: cliName, cols, rows, previousSession, env: tab.env, childRequest, parent, parentLabel, task });
   if (!res.ok && res.gone) {
     // La sessione tmux non c'e' piu' (riavvio della macchina, terminata altrove):
     // caso normale, non un errore. Si offre la strada per ricrearla.
@@ -211,7 +228,7 @@ async function createTab(type, { name, sessionName = null, cwd, resumeId, claude
     ro.observe(inner);
     tab.ro = ro;
   } catch {}
-  term.focus();
+  if (activate) term.focus();
   renderSidebar();
   startAutoTitles();
   // Primo giro ravvicinato: il CLI scrive la conversazione poco dopo l'avvio

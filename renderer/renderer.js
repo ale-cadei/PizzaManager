@@ -26,6 +26,7 @@ async function init() {
     window.aisess.onMenu('menu-term-font-reset', () => runTermFontAction('term-font-reset'));
     window.aisess.onMenu('menu-type-colors', () => typeColorsDialog().open());
     window.aisess.onMenu('menu-pets', () => petsDialog().open());
+    window.aisess.onMenu('menu-agent-tools', () => openAgentTools());
     window.aisess.onMenuEdit((action) => runEditAction(action));
   } catch {}
 
@@ -167,6 +168,8 @@ async function init() {
   updateEmpty();
   ensureClaudeAccounts();
   await reattachLiveSessions();
+  // Dopo il riattacco: una figlia aperta intanto finirebbe in due schede
+  window.aisess.onChildSession((request) => { openChildSession(request); });
   const gitToOffer = await restoreGitSessions();
   const editorToOffer = await restoreEditorSessions();
   restoreSplit();

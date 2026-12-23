@@ -9,6 +9,7 @@ const { shouldCapture } = require('../lib/scrollback');
 const { replayCommand } = require('../lib/scrollback-command');
 const { isTreeId } = require('../lib/git-snapshot');
 const { injectFor, opencodePluginSource, withoutSignal, SIGNAL_ENV } = require('../lib/agent-hooks');
+const { childCommandProblem } = require('../lib/mcp-inject');
 
 let pty = null;
 try {
@@ -47,8 +48,10 @@ const REMOTE_CLIENT_HINT = {
 /* `systemLocale` (es. `it-IT`, da app.getLocale(), anche come funzione) serve
    a scegliere LANG per i processi quando l'app, avviata dal Finder, non ce
    l'ha (lib/locale.js). `signalStore` (lib/agent-signals.js) accende il
-   segnale esatto degli agenti (docs/plans/46); senza, resta l'euristica. */
-function createPtyManager({ accounts, history, profiles, sendToRenderer, tmux = null, liveStore = null, systemLocale = null, scrollbackStore = null, signalStore = null, resolveClient = resolveBinary }) {
+   segnale esatto degli agenti (docs/plans/46); senza, resta l'euristica.
+   `agentTools` (app/agent-tools.js) da' agli agenti gli strumenti per aprire
+   altre sessioni, e alle sessioni aperte cosi' il loro compito (docs/plans/110). */
+function createPtyManager({ accounts, history, profiles, sendToRenderer, tmux = null, liveStore = null, systemLocale = null, scrollbackStore = null, signalStore = null, agentTools = null, resolveClient = resolveBinary }) {
   const localeOpts = () => {
     const v = typeof systemLocale === 'function' ? systemLocale() : systemLocale;
     return v ? { systemLocale: v } : {};
@@ -146,6 +149,7 @@ function createPtyManager({ accounts, history, profiles, sendToRenderer, tmux = 
   /** Lo stato scritto da un hook arriva alla scheda che mostra quella sessione. */
   function onSignal(key, state) {
     for (const [id, c] of clients) if (c.signalKey === key) sendToRenderer('agent-signal', { id, state });
+    if (agentTools) agentTools.noteState(key, state);
   }
 
   function dropSignal(key) {
@@ -175,6 +179,7 @@ function createPtyManager({ accounts, history, profiles, sendToRenderer, tmux = 
     p.onExit(({ exitCode, signal }) => {
       clients.delete(id);
       sendToRenderer('pty-exit', { id, exitCode, signal, session });
+      if (agentTools && session) agentTools.noteState(session, 'gone');
     });
   }
 
@@ -201,12 +206,14 @@ function createPtyManager({ accounts, history, profiles, sendToRenderer, tmux = 
     });
   }
 
-  async function spawn({ id, type, cwd, resumeId, claudeAccountId, commandProfileId, label, sessionName = null, cols, rows, previousSession = null, env: place = 'local' }) {
+  async function spawn({ id, type, cwd, resumeId, claudeAccountId, commandProfileId, label, sessionName = null, cols, rows, previousSession = null, env: place = 'local', childRequest = null, parent = null, parentLabel = null, task = null }) {
     if (!pty) return { ok: false, error: 'node-pty non installato. Esegui: npm install' };
     const where = parseEnvKey(place);
     if (!where) return { ok: false, error: `Ambiente non valido: ${place}` };
     if (isRemote(where)) return spawnRemote({ id, type, cwd, resumeId, claudeAccountId, commandProfileId, label, sessionName, cols, rows, remote: where });
-    return spawnLocal({ id, type, cwd, resumeId, claudeAccountId, commandProfileId, label, sessionName, cols, rows, previousSession });
+    const r = await spawnLocal({ id, type, cwd, resumeId, claudeAccountId, commandProfileId, label, sessionName, cols, rows, previousSession, childRequest, restored: parent ? { parent, parentLabel, task } : null });
+    if (childRequest && agentTools) agentTools.childStarted(childRequest, r);
+    return r;
   }
 
   /**
@@ -279,14 +286,21 @@ function createPtyManager({ accounts, history, profiles, sendToRenderer, tmux = 
     return { ok: true, cwd: dir.dir, env: key, session, moved: null, requested: dir.dir };
   }
 
-  async function spawnLocal({ id, type, cwd, resumeId, claudeAccountId, commandProfileId, label, sessionName, cols, rows, previousSession }) {
+  async function spawnLocal({ id, type, cwd, resumeId, claudeAccountId, commandProfileId, label, sessionName, cols, rows, previousSession, childRequest, restored }) {
+    // Strumenti per aprire altre sessioni, o il compito se questa l'ha aperta un
+    // agente (docs/plans/110). La parentela sta in tmux: senza, niente.
+    const extras = (viaTmux && agentTools && agentTools.extrasFor({ type, childRequest, restored })) || { args: [], env: {}, meta: {} };
+    if (extras.error) return { ok: false, error: extras.error };
 
     // Se la cartella non c'è più (un worktree tolto) la sessione parte altrove:
     // `moved` torna alla scheda, che lo dice
     const where = describeWorkdir(cwd);
     const workdir = where.dir;
     const session = viaTmux ? tmuxLib.sessionName(type) : null;
-    const inject = (a, pEnv) => signalInjection({ id, session, type, args: a, profileEnv: pEnv });
+    const inject = (a, pEnv) => {
+      const signals = signalInjection({ id, session, type, args: a, profileEnv: pEnv });
+      return { args: [...signals.args, ...extras.args], env: { ...signals.env, ...extras.env } };
+    };
     const { cmd, args, baseArgs, wrapped, commandLine, profileEnv, injectedEnv, missing, searchedPath, error, profile } = buildCommand(type, resumeId, commandProfileId, { profiles, inject, sessionName });
     if (!cmd) {
       if (error) return { ok: false, error };
@@ -295,6 +309,9 @@ function createPtyManager({ accounts, history, profiles, sendToRenderer, tmux = 
         error: `Binario '${missing}' non trovato nel PATH.\nPATH cercato: ${searchedPath}\n` + installHint(missing),
       };
     }
+
+    const unsafe = childRequest ? childCommandProblem({ wrapped }) : null;
+    if (unsafe) return { ok: false, error: unsafe };
 
     const identity = claudeIdentity(type, claudeAccountId, profile, profileEnv);
     if (identity.error) return { ok: false, error: identity.error };
@@ -319,6 +336,7 @@ function createPtyManager({ accounts, history, profiles, sendToRenderer, tmux = 
         resume_id: resumeId || null,
         account_id: claudeAccountId || null,
         account_name: identity.name,
+        ...extras.meta,
       },
       historyEntry: {
         type,
@@ -440,10 +458,10 @@ function createPtyManager({ accounts, history, profiles, sendToRenderer, tmux = 
   }
 
   /** Sessioni vive nel server tmux dell'app, con i loro metadati. Vuoto senza tmux. */
-  async function listLive() {
+  async function listLive({ strict = false } = {}) {
     if (!viaTmux) return [];
     const attachedNow = new Set([...clients.values()].map((c) => c.session).filter(Boolean));
-    return (await tmux.control.list()).map((s) => ({ ...s, attachedHere: attachedNow.has(s.name) }));
+    return (await tmux.control.list({ strict })).map((s) => ({ ...s, attachedHere: attachedNow.has(s.name) }));
   }
 
   /*
@@ -675,7 +693,7 @@ function createPtyManager({ accounts, history, profiles, sendToRenderer, tmux = 
   }
 
   return {
-    spawn, attach, listLive, setLabel, setMeta, restorable, discardRestorable, write, scroll, captureShell, resize, close, terminate, terminateSession, closeAll,
+    spawn, attach, listLive, sessionOf: (id) => (clients.get(id) || {}).session || null, setLabel, setMeta, restorable, discardRestorable, write, scroll, captureShell, resize, close, terminate, terminateSession, closeAll,
     startCapture, stopCapture, captureDirty, sweepScrollback, onSignal, sweepSignals, startSignals,
     get viaTmux() { return viaTmux; },
     get size() { return clients.size; },

@@ -151,6 +151,9 @@ ok('win: un binario .cmd viene lanciato tramite cmd.exe, con la riga di comando 
   // verifica che ci siano, non la forma esatta, che è coperta dal test sopra
   assert.ok(r.commandLine.startsWith('/d /s /c "') && r.commandLine.includes('--resume') && r.commandLine.includes('abc'), r.commandLine);
   assert.strictEqual(r.wrapped, 'C:\\Users\\jack\\AppData\\Roaming\\npm\\claude.cmd');
+  // Dentro psmux la riga di cmd.exe non è protetta: niente compiti scritti da un agente (piano 110)
+  assert.match(require('../lib/mcp-inject').childCommandProblem(r), /cmd\.exe/);
+  assert.strictEqual(require('../lib/mcp-inject').childCommandProblem({ cmd: 'claude.exe' }), null);
 });
 
 /* Gli hook del piano 46 si aggiungono prima di comporre la riga per cmd.exe:

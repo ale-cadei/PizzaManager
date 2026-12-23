@@ -112,7 +112,7 @@ ok('parseSessionList: legge il formato, ignora sessioni altrui e righe rotte, or
   assert.deepStrictEqual(out[0], {
     name: 'ais-claude-b', createdAt: 2000000, attached: true, type: 'claude', cwd: '/b con spazi', label: 'Titolo: due punti',
     profileId: 'claude:default', profileLabel: null, resumeId: 'uuid-1', accountId: null, accountName: null,
-    iconKey: null, iconMode: null, turnTree: null, turnAt: null, psmuxVersion: null, env: 'local',
+    iconKey: null, iconMode: null, turnTree: null, turnAt: null, psmuxVersion: null, env: 'local', parent: null, parentLabel: null, task: null, mcpHash: null,
   });
   assert.deepStrictEqual(t.parseSessionList(''), []);
   assert.deepStrictEqual(t.parseSessionList(null), []);
@@ -317,4 +317,40 @@ ok('metaArgs e parseSessionList: la fotografia dell\'ultimo giro si salva e torn
   const S = t.FIELD_SEP;
   const line = ['ais-claude-1', '1000', '0', ...t.META_KEYS.map((k) => ({ type: 'claude', turn_tree: tree, turn_at: '1700000000000' })[k] || '')].join(S);
   assert.deepStrictEqual(t.parseSessionList(line).map((s) => [s.turnTree, s.turnAt]), [[tree, 1700000000000]]);
+});
+
+/* Il token degli strumenti (docs/plans/110): gli argomenti di un processo li
+   legge chiunque sulla macchina, e il server tmux tiene per sempre quelli con cui è nato. */
+ok('create: il token non sta mai negli argomenti, ma nell ambiente del client', async () => {
+  const calls = [];
+  const run = (b, a, o, cb) => { calls.push({ a, o }); cb(null, '', ''); };
+  const ctl = t.createTmuxControl({ bin: '/bin/tmux', confPath: conf, run, platform: 'linux', processEnv: { HOME: '/h', PIZZAMANAGER_MCP_TOKEN: 'di-un-altra' } });
+  await ctl.create({ name: 'ais-a', cmd: 'x', env: { PATH: '/bin', PIZZAMANAGER_MCP_TOKEN: 'segreto' }, meta: {} });
+  assert.ok(!JSON.stringify(calls.map((c) => c.a)).includes('segreto'));
+  assert.strictEqual(calls[0].o.env.PIZZAMANAGER_MCP_TOKEN, 'segreto');
+  calls.length = 0;
+  await ctl.create({ name: 'ais-b', cmd: 'x', env: { PATH: '/bin' }, meta: {} });
+  assert.ok(!JSON.stringify(calls.map((c) => [c.a, c.o.env])).includes('di-un-altra'), 'il token con cui è nata l app non passa alle sessioni');
+});
+
+ok('metaArgs: separatore e caratteri di controllo non spostano i campi', () => {
+  const values = t.metaArgs({ confPath: conf, name: 'ais-a', meta: { label: 'a<|>b\nc', cwd: '/p' } }).map((a) => a.at(-1));
+  assert.deepStrictEqual(values, ['/p', 'a b c']);
+});
+
+ok('list strict: un errore di tmux non vuol dire nessuna sessione; il server assente sì', async () => {
+  const ctl = (stderr) => t.createTmuxControl({ bin: '/bin/tmux', confPath: conf, run: (b, a, o, cb) => cb(new Error('x'), '', stderr) });
+  await assert.rejects(ctl('').list({ strict: true }));
+  assert.deepStrictEqual(await ctl('').list(), []);
+  assert.deepStrictEqual(await ctl('no server running on /tmp/x').list({ strict: true }), []);
+  assert.deepStrictEqual(await ctl('error connecting to /tmp/x (No such file or directory)').list({ strict: true }), []);
+});
+
+ok('list: chiede UTF-8 anche se l app non ha una localizzazione; psmux non conosce -u', async () => {
+  let args = null;
+  const ctl = (platform) => t.createTmuxControl({ bin: '/bin/tmux', confPath: conf, platform, run: (b, a, o, cb) => { args = a; cb(null, '', ''); } });
+  await ctl('linux').list();
+  assert.strictEqual(args[0], '-u');
+  await ctl('win32').list();
+  assert.ok(!args.includes('-u'));
 });

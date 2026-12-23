@@ -89,6 +89,7 @@ function buildAppMenu({ sendToRenderer, platform = process.platform } = {}) {
         { type: 'separator' },
         { label: 'Colori…', click: () => sendToRenderer('menu-type-colors') },
         { label: 'Personaggi…', click: () => sendToRenderer('menu-pets') },
+        { label: 'Sessioni aperte dagli agenti…', click: () => sendToRenderer('menu-agent-tools') },
         // La spunta la tiene allineata app/notify.js; la preferenza vive nel renderer
         ...(isPlatformSupported(platform)
           ? [{ id: NOTIFICATIONS_ID, label: 'Notifiche di sistema', type: 'checkbox', checked: true, click: () => sendToRenderer('menu-notifications') }]
@@ -148,6 +149,7 @@ async function runMenuAction(action, win) {
       case 'open-config': wc.send('menu-open-config'); break;
       case 'type-colors': wc.send('menu-type-colors'); break;
       case 'pets': wc.send('menu-pets'); break;
+      case 'agent-tools': wc.send('menu-agent-tools'); break;
       case 'notifications': wc.send('menu-notifications'); break;
       case 'changes': wc.send('menu-changes'); break;
       case 'quit': app.quit(); break;

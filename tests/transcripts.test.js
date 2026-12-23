@@ -84,3 +84,33 @@ ok('transcripts: la ricerca non vede i tool', () => {
   assert.ok(codexMessages(fixture('codex.jsonl')).every((m) => m.role !== 'tool'));
   assert.ok(claudeMessages(fixture('claude.jsonl')).every((m) => m.role !== 'tool'));
 });
+
+/* Da Codex 0.179 i messaggi stanno negli item_completed, non più in
+   user_message / agent_message (docs/plans/110). */
+const codexItem = (item) => JSON.stringify({ timestamp: '2026-12-23T09:08:39.423Z', type: 'event_msg', payload: { type: 'item_completed', item } });
+
+ok('codex 0.179: i messaggi si leggono dagli item_completed', () => {
+  const lines = [
+    codexItem({ type: 'UserMessage', content: [{ type: 'text', text: 'Compito: conta' }] }),
+    codexItem({ type: 'AgentMessage', phase: 'final_answer', content: [{ type: 'Text', text: 'Sono ' }, { type: 'Text', text: 'tre' }] }),
+  ];
+  assert.deepEqual(codexMessages(lines).map((m) => [m.role, m.text]), [['user', 'Compito: conta'], ['assistant', 'Sono tre']]);
+});
+
+ok('codex 0.179: tool, item senza testo e malformati non sono messaggi', () => {
+  const lines = [
+    codexItem({ type: 'McpToolCall', result: { content: [{ type: 'text', text: 'segreto' }] } }),
+    codexItem({ type: 'AgentMessage', content: [] }),
+    codexItem({ type: 'UserMessage' }),
+    codexItem(null),
+  ];
+  assert.deepEqual(codexMessages(lines), []);
+});
+
+/* Claude Code 2.1.357 scrive nel file anche le richieste all'API: hanno un
+   `message` con role user, ma ripetono prompt e contesto (docs/plans/110). */
+ok('claude: le righe api-request-blob non sono messaggi', () => {
+  const line = (type, role, text) => JSON.stringify({ type, message: { role, content: [{ type: 'text', text }] } });
+  const lines = [line('user', 'user', 'ciao'), line('api-request-blob', 'user', 'ciao'), line('api-request-blob', 'user', 'Tool loaded.'), line('assistant', 'assistant', 'eccomi')];
+  assert.deepEqual(claudeMessages(lines).map((m) => m.text), ['ciao', 'eccomi']);
+});

@@ -27,6 +27,7 @@ const { listExtensions } = require('./lib/extensions');
 const { createWindow } = require('./app/window');
 const { runMenuAction } = require('./app/menu');
 const { createPtyManager } = require('./app/pty');
+const { createAgentTools } = require('./app/agent-tools');
 const { registerClipboardHandlers } = require('./app/clipboard');
 const { installQuitCapture } = require('./app/quit-capture');
 const { registerExportHandlers } = require('./app/export');
@@ -71,8 +72,11 @@ const usageWorker = lazy(() => createUsageWorker({ dir: app.getPath('userData') 
 const tmux = detectTmux({ confPath: path.join(__dirname, 'app', 'tmux.conf'), psmuxConfPath: path.join(__dirname, 'app', 'psmux.conf'),
   psmux: { packaged: app.isPackaged, resourcesPath: process.resourcesPath, appDir: __dirname }, socket: profile.socket });
 
+// Gli strumenti con cui un agente apre altre sessioni (piano 110)
+const agentTools = createAgentTools({ ipcMain, ptys: () => ptys, profiles, signalStore, sendToRenderer, dir: app.getPath('userData') });
+
 const ptys = createPtyManager({
-  accounts, history, profiles: { load: () => profiles().load() }, sendToRenderer, tmux, liveStore, scrollbackStore, signalStore,
+  accounts, history, profiles: { load: () => profiles().load() }, sendToRenderer, tmux, liveStore, scrollbackStore, signalStore, agentTools,
   // Lingua di sistema: sceglie LANG per i processi quando l'app, avviata dal
   // Finder, non ce l'ha. Funzione perche' app.getLocale() vale solo dopo `ready`.
   systemLocale: () => { try { return app.getLocale(); } catch { return null; } },
@@ -93,6 +97,7 @@ app.whenReady().then(() => {
   ptys.startCapture();
   // Lo stato esatto che gli hook degli agenti scrivono su file (piano 46)
   ptys.startSignals();
+  agentTools.start();
   mainWindow = createWindow({ onRendererReload: () => ptys.closeAll() });
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) mainWindow = createWindow({ onRendererReload: () => ptys.closeAll() });

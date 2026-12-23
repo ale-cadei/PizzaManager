@@ -27,6 +27,9 @@ async function reattachLiveSessions() {
       turnTree: s.turnTree || null,
       turnAt: s.turnAt || null,
       env: s.env || 'local',
+      parent: s.parent || null,
+      parentLabel: s.parentLabel || null,
+      task: s.task || null,
       // L'istante di avvio e' quello della sessione tmux, non del riattacco:
       // senza id, la conversazione va cercata da quando e' nata davvero.
       startedAt: s.createdAt || Date.now(),
@@ -97,7 +100,7 @@ function sessionRestoreItem(s) {
   return {
     type, name: s.label || type, cwd: s.cwd, how,
     iconKey: plan.iconKey,
-    restore: () => createTab(plan.type, { name: plan.name, cwd: plan.cwd, resumeId: plan.resumeId, claudeAccountId: plan.claudeAccountId, commandProfileId: plan.commandProfileId, previousSession: plan.previousSession, iconKey: plan.iconKey, iconMode: plan.iconMode, env: plan.env, reveal: false }),
+    restore: () => createTab(plan.type, { name: plan.name, cwd: plan.cwd, resumeId: plan.resumeId, claudeAccountId: plan.claudeAccountId, commandProfileId: plan.commandProfileId, previousSession: plan.previousSession, iconKey: plan.iconKey, iconMode: plan.iconMode, env: plan.env, parent: plan.parent, parentLabel: plan.parentLabel, task: plan.task, reveal: false }),
   };
 }
 
@@ -155,7 +158,7 @@ function restoreRow({ type, name, cwd, how, iconKey }) {
 /** Stessa logica di lib/live-sessions.js#restorePlan, lato renderer (che non puo' importarla). */
 function restorePlanFor(s) {
   const type = s.type || 'shell';
-  const base = { type, cwd: s.cwd || undefined, commandProfileId: s.profileId || null, claudeAccountId: s.accountId || null, name: s.label || null, previousSession: s.name || null, env: s.env || 'local' };
+  const base = { type, cwd: s.cwd || undefined, commandProfileId: s.profileId || null, claudeAccountId: s.accountId || null, name: s.label || null, previousSession: s.name || null, env: s.env || 'local', parent: s.parent || null, parentLabel: s.parentLabel || null, task: s.task || null };
   if (type === 'shell') { base.iconKey = s.iconKey || 'shell'; base.iconMode = s.iconMode || 'auto'; }
   if (type !== 'shell' && s.resumeId) return { ...base, resumeId: s.resumeId, mode: 'resume' };
   return { ...base, resumeId: null, mode: 'fresh' };

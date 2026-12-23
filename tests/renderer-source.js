@@ -37,7 +37,7 @@ const RENDERER_APP_FILES = [
   'claude-accounts-ui.js',
   'resume.js',
   'restore.js',
-  'menu-actions.js',
+  'menu-actions.js', 'child-sessions.js',
   'panels.js',
   'extensions-panel.js',
   'feedback-panel.js',

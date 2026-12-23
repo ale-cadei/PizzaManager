@@ -22,6 +22,12 @@ contextBridge.exposeInMainWorld('aisess', {
   onData: (cb) => ipcRenderer.on('pty-data', (_e, v) => cb(v)),
   onExit: (cb) => ipcRenderer.on('pty-exit', (_e, v) => cb(v)),
   onAgentSignal: (cb) => ipcRenderer.on('agent-signal', (_e, v) => cb(v)),
+  // Sessioni aperte dagli agenti (app/agent-tools.js, docs/plans/110)
+  onChildSession: (cb) => ipcRenderer.on('child-session-open', (_e, v) => cb(v)),
+  agentOscSignal: (id, state) => ipcRenderer.send('agent-osc-signal', { id, state }),
+  agentToolsGet: () => ipcRenderer.invoke('agent-tools-get'),
+  agentToolsSet: (change) => ipcRenderer.invoke('agent-tools-set', change),
+  agentToolsLog: () => ipcRenderer.invoke('agent-tools-log'),
   // Bacheca delle segnalazioni (app/feedback.js): la rete la fa il main,
   // perche' la CSP della pagina ha connect-src 'none'
   feedbackList: (ricarica) => ipcRenderer.invoke('feedback-list', { ricarica }),
@@ -137,7 +143,7 @@ contextBridge.exposeInMainWorld('aisess', {
   onNotifyOpenTab: (cb) => ipcRenderer.on('notify-open-tab', (_e, id) => cb(id)),
   onMenuEdit: (cb) => ipcRenderer.on('menu-edit', (_e, action) => cb(action)),
   onMenu: (channel, cb) => {
-    const allowed = ['menu-new-session', 'menu-open-config', 'menu-term-font-bigger', 'menu-term-font-smaller', 'menu-term-font-reset', 'menu-type-colors', 'menu-pets', 'menu-changes', 'menu-notifications'];
+    const allowed = ['menu-new-session', 'menu-open-config', 'menu-term-font-bigger', 'menu-term-font-smaller', 'menu-term-font-reset', 'menu-type-colors', 'menu-pets', 'menu-agent-tools', 'menu-changes', 'menu-notifications'];
     if (!allowed.includes(channel)) return;
     ipcRenderer.on(channel, () => cb());
   },

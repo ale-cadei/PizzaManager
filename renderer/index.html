@@ -94,6 +94,7 @@
       <div class="mb-sep"></div>
       <button data-action="type-colors">Colori…</button>
       <button data-action="pets">Personaggi…</button>
+      <button data-action="agent-tools">Sessioni aperte dagli agenti…</button>
       <button data-action="notifications" id="mb-notifications">Notifiche di sistema<span class="mb-acc" id="mb-notifications-check">✓</span></button>
       <div class="mb-sep"></div>
       <button data-action="fullscreen">Schermo intero<span class="mb-acc">F11</span></button>
@@ -450,6 +451,16 @@
   </div>
 </div>
 
+<!-- Modal sessioni aperte dagli agenti (menu View, renderer/agent-tools-ui.js, docs/plans/110) -->
+<div class="modal-backdrop" id="modal-agent-tools" hidden>
+  <div class="modal wide">
+    <h2>Sessioni aperte dagli agenti</h2>
+    <p class="muted small">Un agente può affidare un compito a un altro in una scheda nuova, aspettarlo e leggerne la risposta, senza chiedere conferma ogni volta. Le schede si vedono nella sidebar, al massimo 4 per sessione; ognuna consuma la sua quota. Vale per le sessioni che apri da adesso.</p>
+    <div id="agent-tools-body"></div>
+    <div class="modal-actions"><button class="btn btn--primary" id="agent-tools-close">Chiudi</button></div>
+  </div>
+</div>
+
 <!-- Modal configurazione dei comandi di avvio, per tipo di sessione -->
 <div class="modal-backdrop" id="modal-config" hidden>
   <div class="modal wide">
@@ -578,6 +589,7 @@
 <script src="pets.js"></script>
 <script src="pets-view.js"></script>
 <script src="pets-ui.js"></script>
+<script src="agent-tools-ui.js"></script>
 <!-- Il renderer vero e proprio, diviso per area (docs/plans/21-split-renderer.md):
      app-state.js per primo, renderer.js per ultimo. -->
 <script src="app-state.js"></script>
@@ -609,6 +621,7 @@
 <script src="resume.js"></script>
 <script src="restore.js"></script>
 <script src="menu-actions.js"></script>
+<script src="child-sessions.js"></script>
 <script src="panels.js"></script>
 <script src="extensions-panel.js"></script>
 <script src="feedback-panel.js"></script>

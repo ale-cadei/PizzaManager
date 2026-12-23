@@ -509,6 +509,14 @@
       });
     }
 
+    /* Una sessione aperta da un agente (piano 110): da chi, e il compito al passaggio */
+    function childLine(t) {
+      if (!t.parent) return '';
+      const from = `aperta da ${t.parentLabel || 'un agente'}`;
+      return `
+    <span class="sub child-of" title="${escapeHtml([from, t.task].filter(Boolean).join('. Compito: '))}">↳ ${escapeHtml(from)}</span>`;
+    }
+
     /** @param {string|null} [baseDir] cartella rispetto a cui mostrare la sottocartella (un worktree) */
     function createSessionItem(t, activeId, groupKey, body, baseDir = null) {
       const b = document.createElement('button');
@@ -540,7 +548,7 @@
       b.innerHTML = `<span class="sel-mark" aria-hidden="true">◆</span>
     <span class="icon${t.type === 'shell' && onIcon ? ' shell-icon-trigger' : ''}"${t.type === 'shell' && onIcon ? ' role="button" tabindex="0" aria-label="Scegli icona shell" title="Scegli icona shell"' : ''}>${Icons.markup(t.type === 'shell' && Icons.has && Icons.has(t.iconKey) ? t.iconKey : t.type)}</span>
     <span class="meta"><span class="name">${escapeHtml(t.name)}${t.alive ? '' : ' (terminata)'}</span>
-    <span class="sub path" title="${escapeHtml(fullSub)}"><span>${escapeHtml(displaySub)}</span></span></span>`;
+    <span class="sub path" title="${escapeHtml(fullSub)}"><span>${escapeHtml(displaySub)}</span></span>${childLine(t)}</span>`;
       // Il primo click rifà la sidebar (onSelect → render), quindi il secondo
       // click arriva su un bottone nuovo e l'evento dblclick del browser non
       // scatta mai: il doppio click va riconosciuto a mano, fuori dal DOM.
